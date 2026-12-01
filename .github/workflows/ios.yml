@@ -1,0 +1,40 @@
+# iPhoneアプリを GitHub の Mac で組み立てる。
+# いまはシミュレーター向けの確認ビルド(署名なし)。Apple開発者登録が済んだら、署名して TestFlight に上げる手順を足す。
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "public/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      OTSUKAI_API: https://otsukai-ai.saifuban-app.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: アプリの部品を入れる
+        working-directory: app
+        run: |
+          npm install
+          sudo gem install xcodeproj --no-document
+
+      - name: iOSプロジェクトを作って共有拡張を足す
+        working-directory: app
+        run: npm run ios:add
+
+      - name: シミュレーター向けに組み立てる(署名なし)
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test -d ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ShareExtension.appex && echo "共有拡張が組み込まれています"

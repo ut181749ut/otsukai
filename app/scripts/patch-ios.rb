@@ -1,0 +1,93 @@
+# `npx cap add ios` で作った Xcode プロジェクトに、共有拡張(ShareExtension)と App Group を足す。
+# 何度実行しても1回分だけ足す。使い方: ruby scripts/patch-ios.rb   (gem install xcodeproj が必要)
+require "xcodeproj"
+require "fileutils"
+
+APP_ID = "io.github.ut181749ut.otsukai"
+EXT_ID = "#{APP_ID}.ShareExtension"
+URL_SCHEME = "otsukai"
+
+root = File.expand_path("..", __dir__)
+ios = File.join(root, "ios", "App")
+proj_path = File.join(ios, "App.xcodeproj")
+project = Xcodeproj::Project.open(proj_path)
+app = project.targets.find { |t| t.name == "App" } or abort "App ターゲットが見つかりません"
+
+# 1. ファイルを置く
+FileUtils.mkdir_p(File.join(ios, "ShareExtension"))
+%w[ShareViewController.swift Info.plist ShareExtension.entitlements].each do |f|
+  FileUtils.cp(File.join(root, "ios-extra", "ShareExtension", f), File.join(ios, "ShareExtension", f))
+end
+FileUtils.cp(File.join(root, "ios-extra", "App.entitlements"), File.join(ios, "App", "App.entitlements"))
+
+# 2. 本体アプリ: App Group と URL スキーム(otsukai://)
+app.build_configurations.each do |c|
+  c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
+  c.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = APP_ID
+end
+plist_path = File.join(ios, "App", "Info.plist")
+plist = Xcodeproj::Plist.read_from_path(plist_path)
+types = plist["CFBundleURLTypes"] ||= []
+unless types.any? { |t| (t["CFBundleURLSchemes"] || []).include?(URL_SCHEME) }
+  types << { "CFBundleURLName" => APP_ID, "CFBundleURLSchemes" => [URL_SCHEME] }
+end
+plist["CFBundleDisplayName"] = "おつかいAI"
+Xcodeproj::Plist.write_to_path(plist, plist_path)
+
+# 3. 共有拡張のターゲット
+if project.targets.any? { |t| t.name == "ShareExtension" }
+  puts "ShareExtension は追加済み"
+else
+  deploy = app.build_configurations.first.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] || "15.0"
+  ext = project.new_target(:app_extension, "ShareExtension", :ios, deploy)
+
+  group = project.main_group.find_subpath("ShareExtension", true)
+  group.set_source_tree("<group>")
+  group.set_path("ShareExtension")
+  src = group.new_reference("ShareViewController.swift")
+  group.new_reference("Info.plist")
+  group.new_reference("ShareExtension.entitlements")
+  ext.add_file_references([src])
+
+  version = app.build_configurations.first.build_settings["MARKETING_VERSION"] || "1.0"
+  build = app.build_configurations.first.build_settings["CURRENT_PROJECT_VERSION"] || "1"
+  ext.build_configurations.each do |c|
+    s = c.build_settings
+    s["PRODUCT_BUNDLE_IDENTIFIER"] = EXT_ID
+    s["PRODUCT_NAME"] = "$(TARGET_NAME)"
+    s["INFOPLIST_FILE"] = "ShareExtension/Info.plist"
+    s["GENERATE_INFOPLIST_FILE"] = "YES"
+    s["INFOPLIST_KEY_CFBundleDisplayName"] = "おつかいAI"
+    s["CODE_SIGN_ENTITLEMENTS"] = "ShareExtension/ShareExtension.entitlements"
+    s["SWIFT_VERSION"] = "5.0"
+    s["TARGETED_DEVICE_FAMILY"] = "1,2"
+    s["MARKETING_VERSION"] = version
+    s["CURRENT_PROJECT_VERSION"] = build
+    s["SKIP_INSTALL"] = "YES"
+    s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+    # 本体アプリを開くために UIApplication を使う
+    s["APPLICATION_EXTENSION_API_ONLY"] = "NO"
+    s["CODE_SIGN_STYLE"] = "Automatic"
+  end
+
+  # 本体アプリに埋め込む
+  app.add_dependency(ext)
+  embed = app.new_copy_files_build_phase("Embed Foundation Extensions")
+  embed.dst_subfolder_spec = "13" # PlugIns
+  bf = embed.add_file_reference(ext.product_reference)
+  bf.settings = { "ATTRIBUTES" => ["RemoveHeadersOnCopy"] }
+  puts "ShareExtension を追加しました"
+end
+
+# 4. スキーム(共有拡張をビルドに含める)
+project.save
+scheme_path = File.join(proj_path, "xcshareddata", "xcschemes", "App.xcscheme")
+if File.exist?(scheme_path)
+  scheme = Xcodeproj::XCScheme.new(scheme_path)
+  ext = project.targets.find { |t| t.name == "ShareExtension" }
+  unless scheme.build_action.entries.any? { |e| e.buildable_references.any? { |r| r.target_name == "ShareExtension" } }
+    scheme.build_action.add_entry(Xcodeproj::XCScheme::BuildAction::Entry.new(ext))
+    scheme.save!
+  end
+end
+puts "iOS プロジェクトの準備ができました"

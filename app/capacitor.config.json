@@ -4,5 +4,10 @@
   "webDir": "www",
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorShareTarget": {
+      "appGroupId": "group.io.github.ut181749ut.otsukai"
+    }
   }
 }
