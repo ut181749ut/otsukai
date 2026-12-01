@@ -87,12 +87,17 @@ class ShareViewController: UIViewController {
         return "data:image/jpeg;base64," + jpeg.base64EncodedString()
     }
 
-    // 共有拡張から本体アプリを開く(レスポンダーチェーンで UIApplication を探す)
+    // 共有拡張から本体アプリを開く。拡張からは UIApplication.open を直接呼べないので、
+    // レスポンダーチェーンで見つけた UIApplication に Objective-C のメッセージとして送る。
+    // うまくいかなければ false を返し、利用者に本体を開いてもらう(開いた瞬間に写真が届く)。
     private func openMainApp() -> Bool {
+        let sel = NSSelectorFromString("openURL:options:completionHandler:")
         var responder: UIResponder? = self
         while let r = responder {
-            if let app = r as? UIApplication {
-                app.open(APP_URL, options: [:], completionHandler: nil)
+            if r.isKind(of: UIApplication.self), r.responds(to: sel) {
+                typealias OpenFn = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
+                let fn = unsafeBitCast(r.method(for: sel), to: OpenFn.self)
+                fn(r, sel, APP_URL as NSURL, NSDictionary(), nil)
                 return true
             }
             responder = r.next

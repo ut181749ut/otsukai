@@ -65,8 +65,7 @@ else
     s["CURRENT_PROJECT_VERSION"] = build
     s["SKIP_INSTALL"] = "YES"
     s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
-    # 本体アプリを開くために UIApplication を使う
-    s["APPLICATION_EXTENSION_API_ONLY"] = "NO"
+    s["APPLICATION_EXTENSION_API_ONLY"] = "YES"
     s["CODE_SIGN_STYLE"] = "Automatic"
   end
 
