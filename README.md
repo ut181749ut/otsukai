@@ -43,7 +43,7 @@
 - **収入**: `RAKUTEN_AFFILIATE_ID` を入れると楽天アフィリエイト、Amazonは `AMAZON_PARTNER_TAG` 付きのリンクになります(画面に「PR」の表示が出ます)
 - Amazonの紹介料は、スマホアプリ経由だと Amazon に承認されたアプリ(Approved Mobile Application)でないと対象外です。Web版はそのままで対象
 - Amazonの検索回数の上限は最初の30日が1日8640回。その後はAmazon経由の売上に応じて増減します
-- **費用**: Claude APIの料金。`MODEL` を `claude-haiku-5-5` にすると大きく下がります
+- **費用**: Claude APIの料金。普段は安い Haiku(`MODEL`)、写真が送られた回だけ Sonnet(`PHOTO_MODEL`)で商品を見分けます。1回の相談は文字なら1円未満、写真つきで数円
 
 ## まだできないこと
 

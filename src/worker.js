@@ -108,9 +108,10 @@ async function chat(req, env) {
   if (!messages.length) return json({ error: "no_messages" }, 400);
 
   const ctx = { env, events: [] };
+  const model = pickModel(env, messages);
   const added = [];
   for (let step = 0; step < MAX_STEPS; step++) {
-    const res = await claude(env, [...messages, ...added]);
+    const res = await claude(env, model, [...messages, ...added]);
     if (res.error) return json({ error: "ai_error", message: res.error, messages: added, events: ctx.events }, 502);
     added.push({ role: "assistant", content: res.content });
     if (res.stop_reason !== "tool_use") break;
@@ -129,7 +130,17 @@ async function chat(req, env) {
 
 // ---------- Claude ----------
 
-async function claude(env, messages) {
+// 普段は安い Haiku。写真が送られた回だけ、文字を読む力が高い Sonnet で商品を見分ける。
+// 写真は一度AIに見せたら画面側で履歴から外すので、Sonnet になるのは写真を送ったその1回だけ。
+export const DEFAULT_MODEL = "claude-haiku-5-5";
+export const PHOTO_MODEL = "claude-sonnet-5-5";
+export function pickModel(env, messages) {
+  const last = [...messages].reverse().find((m) => m?.role === "user");
+  const hasPhoto = Array.isArray(last?.content) && last.content.some((c) => c?.type === "image");
+  return hasPhoto ? env.PHOTO_MODEL || PHOTO_MODEL : env.MODEL || DEFAULT_MODEL;
+}
+
+async function claude(env, model, messages) {
   const base = (env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
   try {
     const r = await fetch(base + "/v1/messages", {
@@ -139,7 +150,7 @@ async function claude(env, messages) {
         "x-api-key": env.ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({ model: env.MODEL || "claude-sonnet-5-5", max_tokens: 1500, system: SYSTEM, tools: TOOLS, messages }),
+      body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM, tools: TOOLS, messages }),
     });
     const d = await r.json();
     if (!r.ok) return { error: d?.error?.message || "HTTP " + r.status };

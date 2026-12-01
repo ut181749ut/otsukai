@@ -80,3 +80,19 @@ assert.equal(over.status, 429);
 assert.equal((await over.json()).error, "rate_limited");
 assert.equal(calls.length, 0);
 console.log("ok: rate limit");
+
+// 8. モデルの使い分け: 普段は Haiku、写真が来た回だけ Sonnet
+calls = [];
+claudeScript = [text("はい")];
+await post({ messages: [{ role: "user", content: "コーヒー豆" }] });
+assert.equal(calls.find((c) => c.url.includes("anthropic")).body.model, "claude-haiku-5-5");
+calls = [];
+claudeScript = [tool("search_products", { keyword: "洗剤" }), text("これは洗剤だと思います")];
+await post({ messages: [{ role: "user", content: [img, { type: "text", text: "この写真のものを探して" }] }] });
+const models = calls.filter((c) => c.url.includes("anthropic")).map((c) => c.body.model);
+assert.deepEqual(models, ["claude-sonnet-5-5", "claude-sonnet-5-5"]); // 写真の回は最後まで Sonnet
+calls = [];
+claudeScript = [text("はい")];
+await post({ messages: [{ role: "user", content: [{ type: "text", text: "(ユーザーが写真を送った)" }] }, { role: "assistant", content: [{ type: "text", text: "洗剤ですね" }] }, { role: "user", content: "それ2つ" }] });
+assert.equal(calls.find((c) => c.url.includes("anthropic")).body.model, "claude-haiku-5-5"); // 写真のあとは Haiku に戻る
+console.log("ok: model switching");
