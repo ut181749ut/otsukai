@@ -79,4 +79,33 @@ assert.ok(calls.some((c) => c.url.endsWith("/getItems") && c.body.itemIds[0] ===
 const rakOnly = { ...env, AMAZON_CREDENTIAL_ID: "" };
 assert.ok((await searchAll(rakOnly, { keyword: "x" })).every((i) => i.store === "楽天市場"));
 
+// 8. APIの鍵がなくアソシエイトIDだけ → Amazonは検索結果へのリンク(ID付き)を出し、楽天の結果はそのまま
+const chat = async (e, store) => {
+  claude = [
+    { stop_reason: "tool_use", content: [{ type: "tool_use", id: "s1", name: "search_products", input: { keyword: "コーヒー豆 1kg", ...(store ? { store } : {}) } }] },
+    { stop_reason: "end_turn", content: [{ type: "text", text: "見つけました" }] },
+  ];
+  return (await worker.fetch(new Request("https://t/api/chat", { method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: "コーヒー豆" }] }) }), e)).json();
+};
+const linkOnly = { ...env, AMAZON_CREDENTIAL_ID: "", AMAZON_PARTNER_TAG: "otsukaiai-22" };
+let res = await chat(linkOnly);
+const link = res.events.find((e) => e.type === "store_link");
+assert.equal(new URL(link.url).searchParams.get("tag"), "otsukaiai-22");
+assert.equal(new URL(link.url).searchParams.get("k"), "コーヒー豆 1kg");
+assert.ok(res.events.some((e) => e.type === "products" && e.items.every((i) => i.store === "楽天市場")));
+
+// 9. 楽天もAPIの鍵もない → リンクだけでもエラーにしない
+res = await chat({ ...linkOnly, RAKUTEN_APP_ID: "" });
+assert.ok(res.events.some((e) => e.type === "store_link"));
+assert.ok(!res.events.some((e) => e.type === "products"));
+
+// 10. APIの鍵が入ったら自動でAPIに切り替わり、リンクは出さない
+res = await chat(env);
+assert.ok(!res.events.some((e) => e.type === "store_link"));
+assert.ok(res.events.some((e) => e.type === "products" && e.items.some((i) => i.store === "Amazon")));
+
+// 11. 「楽天で」と言われたらAmazonのリンクも出さない
+res = await chat(linkOnly, "rakuten");
+assert.ok(!res.events.some((e) => e.type === "store_link"));
+
 console.log("ok: Amazon + 楽天");

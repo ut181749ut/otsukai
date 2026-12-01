@@ -17,6 +17,14 @@ const RESOURCES = [
   "offersV2.listings.availability",
 ];
 
+// APIなしで出せる、Amazonの検索結果ページへのリンク(アソシエイトID付き)
+export function amazonSearchLink(env, keyword) {
+  const tag = env.AMAZON_PARTNER_TAG;
+  const k = String(keyword || "").trim().slice(0, 100);
+  if (!tag || !k) return null;
+  return "https://www.amazon.co.jp/s?" + new URLSearchParams({ k, tag });
+}
+
 export const amazonReady = (env) => Boolean(env.AMAZON_CREDENTIAL_ID && env.AMAZON_CREDENTIAL_SECRET && env.AMAZON_PARTNER_TAG);
 
 // トークンは1時間有効。同じ Worker の中では使い回す

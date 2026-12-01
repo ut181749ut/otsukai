@@ -7,6 +7,8 @@
     // 普段は安い Haiku、写真が来た回だけ Sonnet
     "MODEL": "claude-haiku-5-5",
     "PHOTO_MODEL": "claude-sonnet-5-5",
+    // AmazonアソシエイトID(公開して問題ない値)。Creators APIの鍵が入るまではAmazonの検索結果へのリンクに付ける
+    "AMAZON_PARTNER_TAG": "otsukaiai-22",
     "SITE_URL": "https://otsukai-ai.saifuban-app.workers.dev/"
   },
   // 使いすぎ防止: 同じIPから1分に6回まで(1回の相談でAIへの問い合わせは数回まとめて1回と数える)

@@ -31,6 +31,7 @@
   .buy { background:var(--card); border:2px solid var(--ok); border-radius:12px; padding:12px; font-size:14px; }
   .buy a { display:block; text-align:center; margin-top:8px; background:var(--ok); color:#fff; text-decoration:none; padding:12px; border-radius:10px; font-weight:700; }
   .hint { color:var(--sub); font-size:12px; }
+  .slink { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-size:13px; color:var(--ink); text-decoration:none; }
   .buy img { width:72px; height:72px; object-fit:contain; float:left; margin-right:10px; border-radius:8px; background:#f3f3f3; }
   form#f { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:10px; display:flex; gap:8px; justify-content:center; }
   form#f textarea { flex:1; max-width:600px; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; height:46px; }
@@ -94,7 +95,7 @@ function render() {
     w.append(c); log.append(w);
   }
   state.view.forEach((v) => log.append(draw(v)));
-  $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout");
+  $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout" || v.kind === "store_link");
   window.scrollTo(0, document.body.scrollHeight);
 }
 
@@ -113,6 +114,10 @@ function draw(v) {
       row.append(card);
     });
     return row;
+  }
+  if (v.kind === "store_link") {
+    const a = el("a", "slink", `🔎 Amazonで「${v.keyword}」を見る`); a.href = v.url; a.target = "_blank"; a.rel = "noopener sponsored";
+    return a;
   }
   if (v.kind === "checkout") {
     const box = el("div", "buy");
