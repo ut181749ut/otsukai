@@ -294,8 +294,10 @@ async function ask(text, hidden, img) {
     state.view.push({ kind: "ai", text: "通信できませんでした。もう一度送ってください。" });
   } finally {
     // 大きな写真データは一度AIに見せたら履歴から外す(保存容量と通信量のため)
+    // AIが写真から読み取った内容は残しておく(次の質問で「写真を見ていない」と言わないように)
+    const seen = state.view.filter((v) => v.kind === "products" && v.identified).map((v) => v.identified).pop();
     state.messages = state.messages.map((m) => Array.isArray(m.content) && m.role === "user"
-      ? { ...m, content: m.content.map((c) => c.type === "image" ? { type: "text", text: "(ユーザーが写真を送った)" } : c) } : m);
+      ? { ...m, content: m.content.map((c) => c.type === "image" ? { type: "text", text: "(ユーザーが写真を送った。AIは前の返事でこの写真を見て判断済み" + (seen ? "。読み取った内容: " + seen : "") + ")" } : c) } : m);
     save(); busy(false); render();
   }
 }
