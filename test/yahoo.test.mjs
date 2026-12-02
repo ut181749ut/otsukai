@@ -56,4 +56,26 @@ claude = [
 ];
 const r2 = await (await worker.fetch(new Request("https://t/api/chat", { method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: "x" }] }) }), env)).json();
 assert.ok(!r2.events.some((e) => e.type === "store_link"));
+// 6. 前の返事で探した商品を「1番を買う」で頼まれ、Yahoo!で引き直せないときは、会話の中の検索結果を使う
+const hist = [
+  { role: "user", content: "洗剤" },
+  { role: "assistant", content: [{ type: "tool_use", id: "s1", name: "search_products", input: { keyword: "洗剤" } }] },
+  { role: "user", content: [{ type: "tool_result", tool_use_id: "s1", content: JSON.stringify({ items: [{ item_code: "yahoo:lohaco_9", store: "Yahoo!ショッピング", name: "アリエール 4個", price: 4280, postage_included: true, shop: "LOHACO", url: "https://store.shopping.yahoo.co.jp/lohaco/9.html" }, { item_code: "yahoo:evil_1", name: "x", price: 1, url: "https://evil.example/x" }] }) }] },
+  { role: "assistant", content: [{ type: "text", text: "1. アリエール" }] },
+  { role: "user", content: "1番を買う" },
+];
+const ask2 = async (code) => {
+  claude = [
+    { stop_reason: "tool_use", content: [{ type: "tool_use", id: "c", name: "show_checkout", input: { item_code: code } }] },
+    { stop_reason: "end_turn", content: [{ type: "text", text: "どうぞ" }] },
+  ];
+  return (await worker.fetch(new Request("https://t/api/chat", { method: "POST", body: JSON.stringify({ messages: hist }) }), env)).json();
+};
+let r3 = await ask2("yahoo:lohaco_9");
+const co3 = r3.events.find((e) => e.type === "checkout");
+assert.equal(co3.amount, 4280);
+assert.equal(co3.url, "https://store.shopping.yahoo.co.jp/lohaco/9.html");
+// お店以外のリンクは使わない
+r3 = await ask2("yahoo:evil_1");
+assert.ok(!r3.events.some((e) => e.type === "checkout"));
 console.log("ok: Yahoo!ショッピング");

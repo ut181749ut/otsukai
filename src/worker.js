@@ -156,7 +156,7 @@ async function chat(req, env) {
   const messages = Array.isArray(b.messages) ? cleanMessages(b.messages) : [];
   if (!messages.length) return json({ error: "no_messages" }, 400);
 
-  const ctx = { env, events: [], found: new Map(), lastSearch: null, shown: false, amazonLink: null };
+  const ctx = { env, history: messages, events: [], found: new Map(), lastSearch: null, shown: false, amazonLink: null };
   const model = pickModel(env, messages);
   const added = [];
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -250,8 +250,11 @@ async function runTool(ctx, name, input) {
       return { ok: true };
     }
     case "show_checkout": {
-      // AIの言った値段ではなく、お店の今の値段と商品ページを使う
-      const item = await getItem(ctx.env, input.item_code);
+      // AIの言った値段ではなく、お店の今の値段と商品ページを使う。
+      // 引き直せないときは、この会話で検索したときの商品情報を使う(リンク先がお店のページのときだけ)
+      const code = String(input.item_code || "");
+      const seen = ctx.found.get(code) || fromHistory(ctx.history, code);
+      const item = (await getItem(ctx.env, code, seen)) || seen;
       if (!item) return { error: "item_not_found", message: "商品が見つかりません。売り切れの可能性があります。もう一度探してください。" };
       const qty = clampQty(input.quantity);
       const amount = item.price * qty;
@@ -292,10 +295,27 @@ export async function searchAll(env, input) {
   return items;
 }
 
-async function getItem(env, code) {
+// 会話の中の search_products の結果から、その商品を探す
+const STORE_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(rakuten\.co\.jp|shopping\.yahoo\.co\.jp|yahoo\.co\.jp|amazon\.co\.jp|valuecommerce\.com)\//;
+export function fromHistory(messages, code) {
+  for (const m of [...(messages || [])].reverse()) {
+    if (m?.role !== "user" || !Array.isArray(m.content)) continue;
+    for (const c of m.content) {
+      if (c?.type !== "tool_result" || typeof c.content !== "string") continue;
+      let d; try { d = JSON.parse(c.content); } catch { continue; }
+      const it = Array.isArray(d?.items) ? d.items.find((x) => x?.item_code === code) : null;
+      if (it && STORE_HOSTS.test(String(it.url || "")) && Number(it.price) > 0) {
+        return { item_code: it.item_code, store: String(it.store || ""), name: String(it.name || "").slice(0, 200), price: Number(it.price), postage_included: it.postage_included ?? null, shop: String(it.shop || ""), url: it.url, jan: it.jan };
+      }
+    }
+  }
+  return null;
+}
+
+async function getItem(env, code, hint) {
   const s = String(code || "");
   if (s.startsWith("amazon:")) return amazonReady(env) ? amazonItem(env, s.slice(7)) : null;
-  if (s.startsWith("yahoo:")) return yahooReady(env) ? yahooItem(env, s.slice(6)) : null;
+  if (s.startsWith("yahoo:")) return yahooReady(env) ? yahooItem(env, s.slice(6), hint?.jan, hint?.name) : null;
   return rakutenItem(env, s.replace(/^rakuten:/, ""));
 }
 

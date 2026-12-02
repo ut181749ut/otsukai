@@ -43,14 +43,16 @@ export async function yahooSearch(env, input) {
   return call(env, p);
 }
 
-// 注文ボタン用に、今の値段とリンクを取り直す。商品コードで探し、見つからなければ JAN で探す
-export async function yahooItem(env, code, jan) {
-  const r = await call(env, { query: String(code), results: "10" });
-  const hit = Array.isArray(r) ? r.find((x) => x.item_code === "yahoo:" + code) : null;
-  if (hit) return hit;
-  if (jan) {
-    const j = await call(env, { jan_code: String(jan), results: "10" });
-    if (Array.isArray(j)) return j.find((x) => x.item_code === "yahoo:" + code) || null;
+// 注文ボタン用に、今の値段とリンクを取り直す。JAN → 商品名 → 商品コードの順で探し、同じ商品コードのものを返す
+export async function yahooItem(env, code, jan, name) {
+  const tries = [];
+  if (jan) tries.push({ jan_code: String(jan), results: "20" });
+  if (name) tries.push({ query: String(name).slice(0, 100), results: "20" });
+  tries.push({ query: String(code), results: "10" });
+  for (const p of tries) {
+    const r = await call(env, p);
+    const hit = Array.isArray(r) ? r.find((x) => x.item_code === "yahoo:" + code) : null;
+    if (hit) return hit;
   }
   return null;
 }
