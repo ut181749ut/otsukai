@@ -241,6 +241,7 @@ async function ask(text, hidden, img) {
     // 商品カード: 「同じ商品」を前に、あとはAIのおすすめ順
     const evs = d.events || [];
     evs.forEach((e) => {
+      if (e.type === "choices") return;
       if (e.type !== "products") return state.view.push({ kind: e.type, ...e });
       const rank = (it) => (it.match === "exact" ? 0 : 1);
       const items = e.items.map((it, i) => ({ ...it, _i: i })).sort((a, b) => rank(a) - rank(b) || a._i - b._i);
@@ -253,9 +254,11 @@ async function ask(text, hidden, img) {
       if (m.role === "assistant") { const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim(); if (t) lastText = t; }
     });
     if (lastText) state.view.push({ kind: "ai", text: lastText });
-    // 候補が出たら、打たずに絞り込めるボタンを出す(前のボタンは消す)
-    state.view = state.view.filter((v) => v.kind !== "chips");
-    if (evs.some((e) => e.type === "products" || e.type === "store_link")) state.view.push({ kind: "chips", items: ["もっと安いの", "評価が高いの", "量が多いの", "Amazonで探す"] });
+    // 押すだけで次へ進める選択肢(AIが場面に合わせて出す)。前の選択肢は消す
+    state.view = state.view.filter((v) => v.kind !== "chips" && v.kind !== "choices");
+    const ch = evs.filter((e) => e.type === "choices").pop();
+    if (ch) state.view.push({ kind: "chips", items: ch.choices });
+    else if (evs.some((e) => e.type === "products" || e.type === "store_link")) state.view.push({ kind: "chips", items: ["もっと安いの", "評価が高いの", "量が多いの", "Amazonで探す"] });
     if (d.error) state.view.push({ kind: "ai", text: d.error === "rate_limited" ? d.message : "エラーが起きました: " + (d.message || d.error) });
     if (d.error && !(d.messages || []).length) state.messages.pop();
   } catch (e) {

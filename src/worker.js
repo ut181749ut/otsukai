@@ -17,6 +17,8 @@ const SYSTEM = `あなたは「おつかいAI」。ユーザーの買い物を�
 - 聞き返さない。予算や好みが分からなくても、まずそれらしい候補を探して出す(絞り込みは画面のボタンでできる)。本当に何を探せばいいか分からないときだけ短く1つ聞く。
 共通:
 - 探し終わったら必ず show_products で、見せる商品だけを選んで出す(最大5つ、おすすめ順)。袋・アクセサリー・カード類など頼まれた物と違う物は絶対に入れない。安い順で探すと関係ない安物が混ざるので、まず standard(おすすめ順)で探し、値段は max_price で絞る。
+- ユーザーは文字を打たなくていいようにする。返事のたびに必ず show_choices で、次に押せる選択肢を2〜6個出す。候補を出したあとなら「1番を買う」「2番を買う」と、その商品に合った絞り込み(例: コーヒーなら「深煎りがいい」「粉がいい」「量が多いの」、洗剤なら「詰め替えだけ」「まとめ買い」)、「もっと安いの」。質問するときは、答えの候補を選択肢にする(例: 「1000円まで」「3000円まで」「こだわらない」)。
+- 「1番を買う」のように番号で頼まれたら、本文で紹介した順番の商品で show_checkout を呼ぶ。
 - ツールを呼ぶ途中では本文を書かず、すべて終わってから最後に1回だけ書く。
 - 本文で紹介する候補は最大3つで、show_products で出した商品と同じもの・同じ順番にする。値段やレビュー数は検索結果の数字をそのまま使い、別の商品の数字と混ぜない。店・値段・送料と、選んだ理由を一言ずつ。1個あたり・100mlあたりなど単価が違う物は単価も比べる。
 - 商品カードには「買う」ボタンが付いているので、本文にURLや買い方の説明を書かない。ユーザーが「それにする」などと言ったら show_checkout を呼ぶ。
@@ -63,6 +65,23 @@ const TOOLS = [
         identified: { type: "string", description: "写真・スクショから特定した商品(例: アタックZERO 詰め替え 1620g)。文字で頼まれたときは省略" },
       },
       required: ["items"],
+    },
+  },
+  {
+    name: "show_choices",
+    description: "ユーザーが文字を打たずに次へ進めるよう、押すだけで送れる選択肢を画面に出す。返事のたびに必ず最後に呼ぶ。",
+    input_schema: {
+      type: "object",
+      properties: {
+        choices: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 6,
+          description: "押すとそのまま送られる短い言葉(各12文字以内)。例: 「1番を買う」「もっと安いの」「深煎りがいい」「量が多いの」「Amazonで探す」",
+        },
+      },
+      required: ["choices"],
     },
   },
   {
@@ -223,6 +242,12 @@ async function runTool(ctx, name, input) {
       ctx.shown = true;
       ctx.events.push({ type: "products", items, ...(input.identified ? { identified: String(input.identified).slice(0, 100) } : {}) });
       return { ok: true, shown: items.length };
+    }
+    case "show_choices": {
+      const choices = (Array.isArray(input.choices) ? input.choices : [])
+        .map((c) => String(c).trim().slice(0, 20)).filter(Boolean).slice(0, 6);
+      if (choices.length) { ctx.choices = choices; ctx.events = ctx.events.filter((e) => e.type !== "choices"); ctx.events.push({ type: "choices", choices }); }
+      return { ok: true };
     }
     case "show_checkout": {
       // AIの言った値段ではなく、お店の今の値段と商品ページを使う

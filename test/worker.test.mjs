@@ -114,3 +114,11 @@ claudeScript = [tool("search_products", { keyword: "コーヒー豆" }), text("�
 r = await post({ messages: [{ role: "user", content: "コーヒー豆" }] });
 assert.equal(r.events.filter((e) => e.type === "products").length, 1);
 console.log("ok: show only picked products");
+
+// 10. 押すだけで送れる選択肢をAIが出す(6個まで、最後に出したものだけ)
+claudeScript = [tool("show_choices", { choices: ["1番を買う", "深煎りがいい", "x".repeat(40), "a", "b", "c", "d"] }), tool("show_choices", { choices: ["1番を買う", "もっと安いの"] }), text("どれにしますか")];
+r = await post({ messages: [{ role: "user", content: "コーヒー豆" }] });
+const chs = r.events.filter((e) => e.type === "choices");
+assert.equal(chs.length, 1);
+assert.deepEqual(chs[0].choices, ["1番を買う", "もっと安いの"]);
+console.log("ok: choices");
