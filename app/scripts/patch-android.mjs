@@ -25,7 +25,7 @@ if (!xml.includes(MARK)) {
         ${MARK}
         <activity
             android:name=".QuickShareActivity"
-            android:label="おつかいAI(あとで探す)"
+            android:label="おつかいAI"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
             android:taskAffinity=""
