@@ -21,6 +21,7 @@
 ## 仕組み
 
 - `src/worker.js` — Cloudflare Worker。Claude(ツール使用)+ 楽天市場商品検索API
+- `src/yahoo.js` — Yahoo!ショッピング 商品検索API(v3)。Client IDだけで使え、JANコード(バーコードの数字)で同じ商品をピンポイントで探せる
 - `src/amazon.js` — Amazon.co.jp の商品検索(Amazonアソシエイト Creators API。PA-API 5 は2026年に廃止)。Creators APIの鍵がないうちは、アソシエイトID(`AMAZON_PARTNER_TAG`)付きの「Amazonで探す」リンクを出し、鍵が入ると自動でAPIに切り替わります
 - `public/index.html` — チャット画面(1ファイル)。`public/sw.js` と `manifest.webmanifest` でホーム画面追加と共有に対応
 - サーバーには何も保存しません。会話はブラウザに保存します

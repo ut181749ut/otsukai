@@ -1,0 +1,56 @@
+// Yahoo!ショッピング 商品検索API(v3)
+// 必要な値: YAHOO_CLIENT_ID(Yahoo!デベロッパーネットワークのClient ID)
+// 任意: YAHOO_VC_AFFILIATE_ID(バリューコマースのアフィリエイトID。入れると商品リンクに紹介料が付く)
+
+const API = "https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch";
+
+export const yahooReady = (env) => Boolean(env.YAHOO_CLIENT_ID);
+
+const SORTS = { "+itemPrice": "+price", "-reviewAverage": "-review_count", "-reviewCount": "-review_count", standard: "-score" };
+
+async function call(env, params) {
+  const q = new URLSearchParams({ appid: env.YAHOO_CLIENT_ID, results: "5", in_stock: "true", ...params });
+  if (env.YAHOO_VC_AFFILIATE_ID) { q.set("affiliate_type", "vc"); q.set("affiliate_id", env.YAHOO_VC_AFFILIATE_ID); }
+  const r = await fetch(`${API}?${q}`, { headers: { "User-Agent": "otsukai-ai/0.3" } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: "yahoo_error", message: d?.Error?.Message || d?.error?.message || "HTTP " + r.status };
+  return (d.hits || []).map(normalizeYahoo).filter((x) => x.url && x.price > 0);
+}
+
+export function normalizeYahoo(h) {
+  const ship = Number(h?.shipping?.code);
+  return {
+    item_code: "yahoo:" + h.code,
+    store: "Yahoo!ショッピング",
+    name: h.name || "",
+    price: Number(h.price) || 0,
+    // 2: 送料無料 / 3: 条件付き送料無料 / 1: 設定なし(送料がかかることが多い)
+    postage_included: ship === 2 ? true : ship === 3 ? null : false,
+    shop: h?.seller?.name || "",
+    review: h?.review?.count ? { average: h.review.rate, count: h.review.count } : null,
+    url: h.url,
+    image: h?.image?.medium || h?.image?.small,
+    jan: h.janCode || undefined,
+  };
+}
+
+export async function yahooSearch(env, input) {
+  const p = { sort: SORTS[input.sort] || "-score" };
+  if (input.jan) p.jan_code = String(input.jan).replace(/\D/g, "").slice(0, 14);
+  else p.query = String(input.keyword || "").slice(0, 100);
+  if (input.max_price) p.price_to = String(input.max_price | 0);
+  if (input.min_price) p.price_from = String(input.min_price | 0);
+  return call(env, p);
+}
+
+// 注文ボタン用に、今の値段とリンクを取り直す。商品コードで探し、見つからなければ JAN で探す
+export async function yahooItem(env, code, jan) {
+  const r = await call(env, { query: String(code), results: "10" });
+  const hit = Array.isArray(r) ? r.find((x) => x.item_code === "yahoo:" + code) : null;
+  if (hit) return hit;
+  if (jan) {
+    const j = await call(env, { jan_code: String(jan), results: "10" });
+    if (Array.isArray(j)) return j.find((x) => x.item_code === "yahoo:" + code) || null;
+  }
+  return null;
+}

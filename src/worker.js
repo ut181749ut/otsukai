@@ -1,7 +1,8 @@
-// おつかいAI — 欲しい物を言うか、写真・スクショを送ると、AIが楽天市場とAmazonから探して注文画面まで案内する
+// おつかいAI — 欲しい物を言うか、写真・スクショを送ると、AIが楽天市場・Yahoo!ショッピング・Amazonから探して注文画面まで案内する
 // Cloudflare Worker。画面は public/ (assets) から配信し、/api/* をここで処理する。
 
 import { amazonReady, amazonSearch, amazonItem, amazonSearchLink } from "./amazon.js";
+import { yahooReady, yahooSearch, yahooItem } from "./yahoo.js";
 
 const RAKUTEN_SEARCH = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601";
 const MAX_STEPS = 8;
@@ -9,7 +10,7 @@ const MAX_STEPS = 8;
 const SYSTEM = `あなたは「おつかいAI」。ユーザーの買い物を手伝う。少ない手数で、頼まれた物そのものを持ってくるのが仕事。
 写真・スクショが来たとき(最重要):
 - 写っている商品を特定する。ブランド・商品名・シリーズ・型番・容量/サイズ・色・入数・JANコード(バーコードの数字)など、読み取れる文字は全部読む。通販サイトやSNSのスクショなら、画面に書かれた商品名・値段・店名をそのまま使う。
-- 一番細かい手がかりから探す: 型番やJANがあればそれで search_products。なければ「ブランド+商品名+容量」。見つからないときだけ言葉をゆるめて探し直す(最大3回)。
+- 一番細かい手がかりから探す: JAN(バーコードの数字)が読めたら search_products の jan に入れる(keyword には商品名)。型番があれば keyword に入れる。なければ「ブランド+商品名+容量」。見つからないときだけ言葉をゆるめて探し直す(最大3回)。
 - 結果が出たら必ず mark_matches を呼び、写真と「同じ商品」(ブランド・商品名・容量/サイズ・色・入数がすべて一致)と「近い商品」を分ける。容量違い・セット売り・色違い・互換品・中古は「同じ商品」に入れない。
 - 返事は「これは〇〇(容量など)ですね」と特定した内容を1行で言ってから、同じ商品があれば一番安いものを、なければ近い物だとはっきり伝える。
 文字で頼まれたとき:
@@ -25,15 +26,16 @@ const SYSTEM = `あなたは「おつかいAI」。ユーザーの買い物を�
 const TOOLS = [
   {
     name: "search_products",
-    description: "楽天市場とAmazonで商品を探す。候補はユーザーの画面にカードで表示される。",
+    description: "楽天市場・Yahoo!ショッピング・Amazonで商品を探す。候補はユーザーの画面にカードで表示される。",
     input_schema: {
       type: "object",
       properties: {
         keyword: { type: "string", description: "検索語(例: ワイヤレスイヤホン ノイズキャンセル)" },
+        jan: { type: "string", description: "JANコード(バーコードの数字8桁か13桁)。写真から読めたら入れる。同じ商品をピンポイントで探せる" },
         max_price: { type: "integer", description: "上限価格(円)" },
         min_price: { type: "integer", description: "下限価格(円)" },
         sort: { type: "string", enum: ["standard", "+itemPrice", "-reviewAverage", "-reviewCount"], description: "並び順。standard=おすすめ、+itemPrice=安い順" },
-        store: { type: "string", enum: ["both", "rakuten", "amazon"], description: "探す店(既定 both)" },
+        store: { type: "string", enum: ["both", "rakuten", "yahoo", "amazon"], description: "探す店(既定 both=全部)" },
       },
       required: ["keyword"],
     },
@@ -182,12 +184,12 @@ async function runTool(ctx, name, input) {
   switch (name) {
     case "search_products": {
       // AmazonのAPIがまだ使えない間は、Amazonの検索結果ページへのリンク(アソシエイトID付き)を出す
-      const link = (input.store || "both") !== "rakuten" && !amazonReady(ctx.env) ? amazonSearchLink(ctx.env, input.keyword) : null;
+      const link = ["both", "amazon"].includes(input.store || "both") && !amazonReady(ctx.env) ? amazonSearchLink(ctx.env, input.keyword) : null;
       const items = await searchAll(ctx.env, input);
       if (link) ctx.events.push({ type: "store_link", store: "Amazon", keyword: String(input.keyword || ""), url: link });
-      if (items.error) return link ? { items: [], amazon_link_shown: true, note: "Amazonの検索結果へのリンクを画面に出した(値段は分からない)。" + (items.error === "no_store" ? "楽天市場は今は準備中で検索していない。「楽天で見つからなかった」とは言わず、Amazonのリンクから探せることだけ短く伝える。" : "他の店: " + (items.message || items.error)) } : items;
+      if (items.error) return link ? { items: [], amazon_link_shown: true, note: "Amazonの検索結果へのリンクを画面に出した(値段は分からない)。" + (items.error === "no_store" ? "ほかの店は今は準備中で検索していない。「見つからなかった」とは言わず、Amazonのリンクから探せることだけ短く伝える。" : "他の店: " + (items.message || items.error)) } : items;
       ctx.events.push({ type: "products", items });
-      return { items: items.map(({ image, ...rest }) => rest), ...(link ? { amazon_link_shown: true, note: "Amazonは検索結果ページへのリンクだけ画面に出した(値段は分からない)" } : {}) };
+      return { searched: searchedStores(ctx.env, input.store), items: items.map(({ image, ...rest }) => rest), ...(link ? { amazon_link_shown: true, note: "Amazonは検索結果ページへのリンクだけ画面に出した(値段は分からない)" } : {}) };
     }
     case "mark_matches": {
       const list = (a) => (Array.isArray(a) ? a.map(String).slice(0, 20) : []);
@@ -212,12 +214,23 @@ const clampQty = (q) => Math.min(10, Math.max(1, Number(q) | 0 || 1));
 
 const rakutenReady = (env) => Boolean(env.RAKUTEN_APP_ID && env.RAKUTEN_ACCESS_KEY);
 
+// 実際に探した店の名前(AIが「探していない店で見つからなかった」と言わないように渡す)
+function searchedStores(env, store) {
+  const want = store || "both";
+  const out = [];
+  if ((want === "both" || want === "rakuten") && rakutenReady(env)) out.push("楽天市場");
+  if ((want === "both" || want === "yahoo") && yahooReady(env)) out.push("Yahoo!ショッピング");
+  if ((want === "both" || want === "amazon") && amazonReady(env)) out.push("Amazon");
+  return out;
+}
+
 // 設定されている店をまとめて探す。片方が失敗しても、もう片方の結果は出す
 export async function searchAll(env, input) {
   const want = input.store || "both";
   const jobs = [];
-  if (want !== "amazon" && rakutenReady(env)) jobs.push(rakutenSearch(env, input).catch((e) => ({ error: "rakuten_error", message: String(e) })));
-  if (want !== "rakuten" && amazonReady(env)) jobs.push(amazonSearch(env, input).catch((e) => ({ error: "amazon_error", message: String(e?.message || e) })));
+  if ((want === "both" || want === "rakuten") && rakutenReady(env)) jobs.push(rakutenSearch(env, input).catch((e) => ({ error: "rakuten_error", message: String(e) })));
+  if ((want === "both" || want === "yahoo") && yahooReady(env)) jobs.push(yahooSearch(env, input).catch((e) => ({ error: "yahoo_error", message: String(e?.message || e) })));
+  if ((want === "both" || want === "amazon") && amazonReady(env)) jobs.push(amazonSearch(env, input).catch((e) => ({ error: "amazon_error", message: String(e?.message || e) })));
   if (!jobs.length) return { error: "no_store", message: want === "amazon" ? "Amazonの検索は設定されていません" : "検索できる店が設定されていません" };
   const results = await Promise.all(jobs);
   const items = results.filter(Array.isArray).flat();
@@ -229,6 +242,7 @@ export async function searchAll(env, input) {
 async function getItem(env, code) {
   const s = String(code || "");
   if (s.startsWith("amazon:")) return amazonReady(env) ? amazonItem(env, s.slice(7)) : null;
+  if (s.startsWith("yahoo:")) return yahooReady(env) ? yahooItem(env, s.slice(6)) : null;
   return rakutenItem(env, s.replace(/^rakuten:/, ""));
 }
 
@@ -275,7 +289,7 @@ export function normalize(it) {
 }
 
 async function rakutenSearch(env, input) {
-  const p = { keyword: String(input.keyword || "").slice(0, 100), sort: input.sort || "standard" };
+  const p = { keyword: String(input.keyword || input.jan || "").slice(0, 100), sort: input.sort || "standard" };
   if (input.max_price) p.maxPrice = String(input.max_price | 0);
   if (input.min_price) p.minPrice = String(input.min_price | 0);
   return rakuten(env, p);
