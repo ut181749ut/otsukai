@@ -40,6 +40,24 @@
   .buy { background:var(--card); border:2px solid var(--ok); border-radius:12px; padding:12px; font-size:14px; }
   .buy a { display:block; text-align:center; margin-top:8px; background:var(--ok); color:#fff; text-decoration:none; padding:12px; border-radius:10px; font-weight:700; }
   .hint { color:var(--sub); font-size:12px; }
+  header div { display:flex; gap:6px; }
+  #tabInbox.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #inboxBadge { margin-left:4px; background:var(--ng); color:#fff; border-radius:999px; padding:0 6px; font-size:11px; }
+  #inbox { max-width:680px; margin:0 auto; padding:12px 16px 40px; }
+  .ibar { display:flex; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .iadd { flex:0 0 auto; border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 12px; font-size:13px; cursor:pointer; }
+  .ent { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:10px; display:flex; gap:10px; }
+  .ent > img.th { width:64px; height:64px; object-fit:cover; border-radius:10px; flex:0 0 auto; background:#eee; }
+  .ent .body { flex:1; min-width:0; }
+  .ent .st2 { font-size:12px; color:var(--sub); }
+  .ent .idn { font-weight:700; margin:2px 0 6px; }
+  .top { display:flex; gap:8px; align-items:center; border-top:1px dashed var(--line); padding-top:6px; margin-top:4px; }
+  .top img { width:48px; height:48px; object-fit:contain; background:#f3f3f3; border-radius:8px; }
+  .top .tx { flex:1; min-width:0; font-size:12px; }
+  .top .tx .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .top .buyb { margin:0; padding:6px 12px; }
+  .acts { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .acts button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
   .slink { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-size:13px; color:var(--ink); text-decoration:none; }
   .buy img { width:72px; height:72px; object-fit:contain; float:left; margin-right:10px; border-radius:8px; background:#f3f3f3; }
   form#f { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:10px; display:flex; gap:8px; justify-content:center; }
@@ -61,9 +79,18 @@
 <header>
   <h1>おつかい<span>AI</span></h1>
   <div>
+    <button id="tabInbox" type="button">📥 気になったもの<b id="inboxBadge" hidden></b></button>
     <button id="newBtn">新しい買い物</button>
   </div>
 </header>
+
+<section id="inbox" hidden>
+  <div class="ibar">
+    <div class="hint">ショートを見ながら、スクショを「共有 → おつかいAI(あとで探す)」へ。見るのを止めずに、ここに貯まります。</div>
+    <label class="iadd">📷 写真を追加<input id="ifile" type="file" accept="image/*" hidden></label>
+  </div>
+  <div id="ilist"></div>
+</section>
 
 <main id="log"></main>
 <p class="pr" id="prNote" hidden>※ このアプリの商品リンクには楽天アフィリエイト・Amazonアソシエイト・バリューコマースを使っています(PR)。Amazonのアソシエイトとして、当アプリは適格販売により収入を得ています</p>
@@ -274,7 +301,87 @@ async function ask(text, hidden, img) {
 const PHOTO_DEFAULT = "この写真のものを探して";
 
 function busy(b) { $("#send").disabled = b; $("#q").disabled = b; }
-$("#newBtn").onclick = () => { state = fresh(); save(); render(); };
+$("#newBtn").onclick = () => { state = fresh(); save(); showTab("chat"); render(); };
+
+// ---- 気になったものリスト(あとで探す) ----
+// 端末ID: アプリでは共有の受け口(ネイティブ)と同じ保存場所を使う。Webではこのブラウザに保存
+async function deviceId() {
+  const pref = NATIVE ? window.Capacitor.registerPlugin("Preferences") : null;
+  let id = pref ? (await pref.get({ key: "otsukai.device" })).value : store.get("otsukai.device", null);
+  if (!id) {
+    const b = crypto.getRandomValues(new Uint8Array(18));
+    id = "d" + [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+    if (pref) await pref.set({ key: "otsukai.device", value: id }); else store.set("otsukai.device", id);
+  }
+  return id;
+}
+let entries = [], inboxTimer = null, tab = "chat";
+function showTab(t) {
+  tab = t;
+  $("#inbox").hidden = t !== "inbox"; $("#log").hidden = t === "inbox"; $("#f").style.display = t === "inbox" ? "none" : "";
+  $("#tabInbox").classList.toggle("on", t === "inbox");
+  if (t === "inbox") { store.set("otsukai.seen", Date.now()); loadInbox(); }
+  badge();
+}
+function badge() {
+  const seen = store.get("otsukai.seen", 0);
+  const n = entries.filter((e) => e.status !== "pending" && (e.finished || 0) > seen).length;
+  $("#inboxBadge").hidden = !n || tab === "inbox"; $("#inboxBadge").textContent = n;
+}
+async function inboxApi(path, body) {
+  const dev = await deviceId();
+  const r = body
+    ? await fetch(API + "/api/inbox/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ device: dev, ...body }) })
+    : await fetch(API + "/api/inbox/" + path + (path.includes("?") ? "&" : "?") + "device=" + dev);
+  return r.json();
+}
+async function loadInbox() {
+  try { entries = (await inboxApi("list")).entries || []; } catch { return; }
+  drawInbox(); badge();
+  clearTimeout(inboxTimer);
+  if (entries.some((e) => e.status === "pending")) inboxTimer = setTimeout(loadInbox, 5000);
+}
+const STATUS = { pending: "🔎 探しています…", found: "✅ 見つかりました", not_found: "🤔 見つかりませんでした", error: "⚠️ うまく探せませんでした" };
+function drawInbox() {
+  const box = $("#ilist"); box.innerHTML = "";
+  if (!entries.length) { box.append(el("div", "welcome", "まだありません。ショートを見ていて気になった物があったら、スクショを共有してみてください。")); return; }
+  entries.forEach((e) => {
+    const d = el("div", "ent");
+    const th = el("img", "th"); th.alt = ""; if (e.thumb) th.src = e.thumb; d.append(th);
+    const b = el("div", "body");
+    b.append(el("div", "st2", STATUS[e.status] || e.status));
+    if (e.identified) b.append(el("div", "idn", e.identified)); else if (e.text) b.append(el("div", "idn", e.text.slice(0, 40)));
+    (e.items || []).forEach((it, i) => {
+      const t = el("div", "top");
+      if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; t.append(im); }
+      const tx = el("div", "tx");
+      tx.append(el("div", "nm", (it.match === "exact" ? "✅ " : "") + it.name), el("div", "s", it.store + " ・ " + yen(it.price) + " ・ " + postage(it)));
+      const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
+      t.append(tx, buy); b.append(t);
+    });
+    const acts = el("div", "acts");
+    const btn = (label, fn) => { const x = el("button", null, label); x.type = "button"; x.onclick = fn; acts.append(x); };
+    if (e.amazon) btn("🔎 Amazonで見る", () => openStore(e.amazon.url));
+    if (e.status !== "pending") btn("💬 相談する", () => { showTab("chat"); ask((e.identified || e.text || "この商品") + " を探して"); });
+    if (e.status === "error") btn("↻ もう一度", async () => { await inboxApi("retry", { id: e.id }); loadInbox(); });
+    btn("🗑 消す", async () => { await inboxApi("delete", { id: e.id }); loadInbox(); });
+    b.append(acts); d.append(b); box.append(d);
+  });
+}
+$("#tabInbox").onclick = () => showTab(tab === "inbox" ? "chat" : "inbox");
+// パソコンなどから写真を「あとで探す」に入れる
+$("#ifile").onchange = async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = "";
+  if (!f) return;
+  try {
+    const image = (await shrink(f, 1280, 0.82)).split(",")[1], thumb = await shrink(f, 240, 0.6);
+    const r = await inboxApi("add", { image, thumb });
+    if (!r.ok) alert(r.message || "送れませんでした");
+    loadInbox();
+  } catch { alert("この写真は読み込めませんでした。"); }
+};
+// アプリに戻ってきたら最新にする
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadInbox(); });
 $("#f").onsubmit = (e) => {
   e.preventDefault();
   const t = $("#q").value.trim();
@@ -285,6 +392,8 @@ $("#f").onsubmit = (e) => {
 $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#f").requestSubmit(); } });
 render();
 takeShared();
+// アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
+loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
 </script>
 </body>
 </html>

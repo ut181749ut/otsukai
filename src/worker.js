@@ -3,6 +3,8 @@
 
 import { amazonReady, amazonSearch, amazonItem, amazonSearchLink } from "./amazon.js";
 import { yahooReady, yahooSearch, yahooItem } from "./yahoo.js";
+import { inboxRoute } from "./inbox.js";
+export { InboxDO } from "./inbox.js";
 
 const RAKUTEN_SEARCH = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601";
 const MAX_STEPS = 8;
@@ -110,7 +112,7 @@ function cors(req, res) {
   if (!o || !APP_ORIGINS.has(o)) return res;
   const h = new Headers(res.headers);
   h.set("access-control-allow-origin", o);
-  h.set("access-control-allow-methods", "POST, OPTIONS");
+  h.set("access-control-allow-methods", "GET, POST, OPTIONS");
   h.set("access-control-allow-headers", "content-type");
   h.set("vary", "origin");
   return new Response(res.body, { status: res.status, headers: h });
@@ -121,6 +123,10 @@ export default {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/") && req.method === "OPTIONS") return cors(req, new Response(null, { status: 204 }));
     if (url.pathname === "/api/chat" && req.method === "POST") return cors(req, await chat(req, env));
+    if (url.pathname.startsWith("/api/inbox")) {
+      if (url.pathname.endsWith("/add") && (await overLimit(req, env))) return cors(req, json({ error: "rate_limited", message: "少し使いすぎです。1分ほど待ってください。" }, 429));
+      return cors(req, await inboxRoute(req, env, url));
+    }
     if (url.pathname.startsWith("/api/")) return json({ error: "not_found" }, 404);
     // サービスワーカーがまだ動いていないときの共有は、とりあえずアプリを開く
     if (url.pathname === "/share" && req.method === "POST") return Response.redirect(new URL("/", url), 303);
@@ -178,6 +184,53 @@ async function chat(req, env) {
   return json({ messages: added, events: ctx.events });
 }
 
+// ---------- あとで探す(ショートを見ながら投げた写真を、裏で探す) ----------
+
+const BACKGROUND = `
+これは自動で動く「あとで探す」。ユーザーはショート動画などを見ながらスクショを投げただけで、今は画面を見ていない。
+- 質問はできない。show_choices は呼ばない。show_checkout も呼ばない。
+- 写っている中で一番目立つ商品(買えそうな物)を特定して探す。人物の服・持ち物・料理・家電など何でもよい。商品が写っていなければ探さない。
+- 必ず show_products で最大3つ出し、identified に特定した商品名を入れる。
+- 最後の本文は通知に出す1行だけ(30文字以内)。例:「同じ商品が見つかりました」「近い商品が見つかりました」「商品が写っていませんでした」`;
+
+// 写真(と一言)から、見つかった商品をまとめて返す。会話ではなく1回きり
+export async function runBackground(env, { image, text }) {
+  const content = [];
+  if (image) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } });
+  content.push({ type: "text", text: (text ? text + "\n" : "") + "このスクショの気になる物を探して" });
+  const messages = [{ role: "user", content }];
+  const ctx = { env, history: messages, events: [], found: new Map(), lastSearch: null, shown: false, amazonLink: null };
+  const model = image ? env.PHOTO_MODEL || PHOTO_MODEL : env.MODEL || DEFAULT_MODEL;
+  let summary = "";
+  for (let step = 0; step < 6; step++) {
+    const res = await claude(env, model, messages, SYSTEM + BACKGROUND);
+    if (res.error) return { status: "error", error: res.error };
+    messages.push({ role: "assistant", content: res.content });
+    const t = res.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    if (t) summary = t;
+    if (res.stop_reason !== "tool_use") break;
+    const results = [];
+    for (const block of res.content) {
+      if (block.type !== "tool_use") continue;
+      let out;
+      try { out = await runTool(ctx, block.name, block.input || {}); } catch (e) { out = { error: String(e?.message || e) }; }
+      results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(out) });
+    }
+    messages.push({ role: "user", content: results });
+  }
+  finishEvents(ctx);
+  const shown = ctx.events.filter((e) => e.type === "products").pop();
+  const link = ctx.events.find((e) => e.type === "store_link");
+  const items = (shown?.items || []).slice(0, 3).map(({ item_code, store, name, price, postage_included, shop, url, image, match }) => ({ item_code, store, name, price, postage_included, shop, url, image, match }));
+  return {
+    status: items.length ? "found" : "not_found",
+    identified: shown?.identified || "",
+    summary: summary.slice(0, 80),
+    items,
+    amazon: link ? { url: link.url, keyword: link.keyword } : null,
+  };
+}
+
 // AIが show_products を呼び忘れたら、最後の検索結果を出す。Amazonのリンクは最後に1つだけ
 function finishEvents(ctx) {
   if (!ctx.shown && ctx.lastSearch?.length) ctx.events.push({ type: "products", items: ctx.lastSearch.slice(0, 5) });
@@ -196,7 +249,7 @@ export function pickModel(env, messages) {
   return hasPhoto ? env.PHOTO_MODEL || PHOTO_MODEL : env.MODEL || DEFAULT_MODEL;
 }
 
-async function claude(env, model, messages) {
+async function claude(env, model, messages, system = SYSTEM) {
   const base = (env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
   try {
     const r = await fetch(base + "/v1/messages", {
@@ -206,7 +259,7 @@ async function claude(env, model, messages) {
         "x-api-key": env.ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM, tools: TOOLS, messages }),
+      body: JSON.stringify({ model, max_tokens: 1500, system, tools: TOOLS, messages }),
     });
     const d = await r.json();
     if (!r.ok) return { error: d?.error?.message || "HTTP " + r.status };

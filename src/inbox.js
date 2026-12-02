@@ -1,0 +1,100 @@
+// 気になったものリスト(端末ごと)。共有された写真を受け取り、裏でAIに探させて結果をとっておく。
+// 端末ごとに1つの Durable Object。端末ID(アプリが作るランダムな文字列)が鍵の代わり。
+import { runBackground } from "./worker.js";
+
+const MAX_ENTRIES = 60;
+const MAX_IMAGE = 1_500_000; // base64 の文字数(約1.1MB)
+const MAX_PER_DAY = 40;
+
+export const validDevice = (d) => typeof d === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(d);
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+
+// /api/inbox/* を、その端末の Durable Object に回す
+export async function inboxRoute(req, env, url) {
+  if (!env.INBOX) return json({ error: "not_configured" }, 501);
+  let device, body = null;
+  if (req.method === "GET") device = url.searchParams.get("device");
+  else {
+    try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+    device = body?.device;
+  }
+  if (!validDevice(device)) return json({ error: "bad_device" }, 400);
+  const stub = env.INBOX.get(env.INBOX.idFromName(device));
+  const sub = url.pathname.replace(/^\/api\/inbox\/?/, "") || "list";
+  return stub.fetch(new Request("https://inbox/" + sub + url.search, { method: req.method, body: body ? JSON.stringify(body) : undefined }));
+}
+
+export class InboxDO {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    const op = url.pathname.slice(1);
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : null;
+    if (op === "add" && body) return this.add(body);
+    if (op === "list") return json({ entries: await this.list() });
+    if (op === "item") return json({ entry: (await this.ctx.storage.get("e:" + url.searchParams.get("id"))) || null });
+    if (op === "delete" && body) { await this.ctx.storage.delete(["e:" + body.id, "img:" + body.id]); return json({ ok: true }); }
+    if (op === "retry" && body) return this.retry(String(body.id || ""));
+    return json({ error: "not_found" }, 404);
+  }
+
+  async add({ image, thumb, text }) {
+    if (image && (typeof image !== "string" || image.length > MAX_IMAGE)) return json({ error: "too_large" }, 413);
+    if (!image && !text) return json({ error: "empty" }, 400);
+    // 1日の上限(AI代の使いすぎ防止)
+    const day = new Date().toISOString().slice(0, 10);
+    const count = ((await this.ctx.storage.get("count:" + day)) || 0) + 1;
+    if (count > MAX_PER_DAY) return json({ error: "daily_limit", message: "今日はもう上限です。明日また送ってください。" }, 429);
+    await this.ctx.storage.put("count:" + day, count);
+
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const entry = {
+      id, created: Date.now(), status: "pending",
+      thumb: typeof thumb === "string" && thumb.length < 60_000 ? thumb : null,
+      text: typeof text === "string" ? text.slice(0, 300) : "",
+    };
+    await this.ctx.storage.put({ ["e:" + id]: entry, ...(image ? { ["img:" + id]: image } : {}) });
+    await this.trim();
+    await this.ctx.storage.setAlarm(Date.now());
+    return json({ ok: true, id });
+  }
+
+  async retry(id) {
+    const e = await this.ctx.storage.get("e:" + id);
+    if (!e) return json({ error: "not_found" }, 404);
+    if (!(await this.ctx.storage.get("img:" + id)) && !e.text) return json({ error: "image_gone", message: "写真が残っていないので、もう一度共有してください" }, 410);
+    e.status = "pending"; delete e.error;
+    await this.ctx.storage.put("e:" + id, e);
+    await this.ctx.storage.setAlarm(Date.now());
+    return json({ ok: true });
+  }
+
+  async list() {
+    const m = await this.ctx.storage.list({ prefix: "e:" });
+    return [...m.values()].sort((a, b) => b.created - a.created);
+  }
+
+  async trim() {
+    const all = await this.list();
+    const old = all.slice(MAX_ENTRIES);
+    if (old.length) await this.ctx.storage.delete(old.flatMap((e) => ["e:" + e.id, "img:" + e.id]));
+  }
+
+  // 待っている写真を1つずつ探す
+  async alarm() {
+    const pending = (await this.list()).filter((e) => e.status === "pending").reverse();
+    for (const e of pending) {
+      const image = await this.ctx.storage.get("img:" + e.id);
+      let r;
+      try { r = await runBackground(this.env, { image, text: e.text }); }
+      catch (err) { r = { status: "error", error: String(err?.message || err) }; }
+      const done = { ...e, ...r, status: r.status, finished: Date.now() };
+      await this.ctx.storage.put("e:" + e.id, done);
+      // 探し終わった写真は消す(サムネイルだけ残す)。失敗したときはやり直せるよう残す
+      if (r.status !== "error") await this.ctx.storage.delete("img:" + e.id);
+    }
+  }
+}
