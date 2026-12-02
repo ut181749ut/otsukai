@@ -27,6 +27,15 @@
   .p .n { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin:6px 0 4px; }
   .p .pr { font-weight:700; font-size:15px; }
   .p .s { color:var(--sub); }
+  .p { display:flex; flex-direction:column; }
+  .p.exact { border:2px solid var(--ok); }
+  .badge { font-size:11px; font-weight:700; color:var(--sub); margin-bottom:4px; }
+  .badge.ok { color:var(--ok); }
+  .buyb { margin-top:auto; padding:8px; border:0; border-radius:8px; background:var(--ok); color:#fff; font-weight:700; cursor:pointer; }
+  .p .n { margin-bottom:4px; }
+  .pwrap { display:flex; flex-direction:column; gap:6px; }
+  .ident { font-size:13px; color:var(--sub); }
+  .chips.qr { justify-content:flex-start; margin-top:0; }
   .p .st { display:inline-block; margin-top:6px; font-size:10px; padding:1px 6px; border-radius:999px; background:#f1ece4; color:#555; }
   .buy { background:var(--card); border:2px solid var(--ok); border-radius:12px; padding:12px; font-size:14px; }
   .buy a { display:block; text-align:center; margin-top:8px; background:var(--ok); color:#fff; text-decoration:none; padding:12px; border-radius:10px; font-weight:700; }
@@ -81,6 +90,14 @@ function save() { store.set("otsukai.state", state); }
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const postage = (it) => it.postage_included === true ? "送料込" : it.postage_included === false ? "送料別" : "送料は注文画面で";
+// お店の画面は、アプリではアプリの中(Chromeカスタムタブ / Safari)で開き、閉じるとおつかいAIに戻る
+function openStore(url) {
+  if (!/^https:\/\//.test(url || "")) return;
+  if (NATIVE) {
+    try { return window.Capacitor.registerPlugin("Browser").open({ url, presentationStyle: "popover", toolbarColor: "#e8590c" }); } catch {}
+  }
+  window.open(url, "_blank", "noopener");
+}
 const yen = (n) => "¥" + Number(n).toLocaleString("ja-JP");
 
 function render() {
@@ -105,18 +122,30 @@ function draw(v) {
   if (v.kind === "ai") return el("div", "msg ai", v.text);
   if (v.kind === "products") {
     const row = el("div", "products");
+    const wrap = el("div", "pwrap");
+    if (v.identified) wrap.append(el("div", "ident", "📷 " + v.identified));
     v.items.forEach((it) => {
-      const card = el("a", "p"); card.href = it.url; card.target = "_blank"; card.rel = "noopener sponsored"; card.style.color = "inherit"; card.style.textDecoration = "none";
+      const card = el("div", "p" + (it.match === "exact" ? " exact" : ""));
+      if (it.match === "exact") card.append(el("div", "badge ok", "✅ 同じ商品"));
+      else if (it.match === "similar") card.append(el("div", "badge", "近い商品"));
       if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; card.append(im); }
       if (it.store) card.append(el("div", "st", it.store));
       card.append(el("div", "n", it.name), el("div", "pr", yen(it.price)), el("div", "s", postage(it) + " ・ " + it.shop));
       if (it.review?.count) card.append(el("div", "s", "★" + it.review.average + "(" + it.review.count + "件)"));
+      const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
+      card.append(buy);
       row.append(card);
     });
-    return row;
+    wrap.append(row);
+    return wrap;
+  }
+  if (v.kind === "chips") {
+    const c = el("div", "chips qr");
+    v.items.forEach((t) => { const b = el("button", null, t); b.type = "button"; b.onclick = () => { if (!$("#send").disabled) ask(t); }; c.append(b); });
+    return c;
   }
   if (v.kind === "store_link") {
-    const a = el("a", "slink", `🔎 Amazonで「${v.keyword}」を見る`); a.href = v.url; a.target = "_blank"; a.rel = "noopener sponsored";
+    const a = el("button", "slink", `🔎 Amazonで「${v.keyword}」を見る`); a.type = "button"; a.onclick = () => openStore(v.url);
     return a;
   }
   if (v.kind === "checkout") {
@@ -124,7 +153,7 @@ function draw(v) {
     if (v.item.image) { const im = el("img"); im.src = v.item.image; im.alt = ""; box.append(im); }
     box.append(el("div", null, `🛒 合計 ${yen(v.amount)}`), el("div", "hint", v.item.name + " ×" + v.qty + "(" + postage(v.item) + ")"));
     const store = v.item.store || "楽天市場";
-    const a = el("a", null, store + "で注文する"); a.href = v.url; a.target = "_blank"; a.rel = "noopener sponsored";
+    const a = el("a", null, store + "で注文する"); a.href = v.url; a.rel = "noopener sponsored"; a.onclick = (e) => { e.preventDefault(); openStore(v.url); };
     box.append(a, el("div", "hint", store + "の画面で内容を確かめてから注文を確定してください。"));
     return box;
   }
@@ -206,11 +235,26 @@ async function ask(text, hidden, img) {
     const r = await fetch(API + "/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: state.messages }) });
     const d = await r.json();
     // 画面用の出来事(商品カード・注文ボタン)を、AIの文の前に並べる
-    (d.events || []).forEach((e) => state.view.push(e.type === "products" ? { kind: "products", items: e.items } : { kind: e.type, ...e }));
+    // 「同じ商品/近い商品」の印を商品カードに付け、同じ商品を前に並べる
+    const evs = d.events || [];
+    const m = evs.filter((e) => e.type === "matches").pop();
+    evs.filter((e) => e.type !== "matches").forEach((e) => {
+      if (e.type !== "products") return state.view.push({ kind: e.type, ...e });
+      let items = e.items;
+      if (m) {
+        const rank = { exact: 0, similar: 1, undefined: 2 };
+        items = items.map((it) => ({ ...it, match: m.exact.includes(it.item_code) ? "exact" : m.similar.includes(it.item_code) ? "similar" : undefined }))
+          .sort((a, b) => rank[a.match] - rank[b.match] || a.price - b.price);
+      }
+      state.view.push({ kind: "products", items, identified: m?.identified });
+    });
     (d.messages || []).forEach((m) => {
       state.messages.push(m);
       if (m.role === "assistant") { const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim(); if (t) state.view.push({ kind: "ai", text: t }); }
     });
+    // 候補が出たら、打たずに絞り込めるボタンを出す(前のボタンは消す)
+    state.view = state.view.filter((v) => v.kind !== "chips");
+    if (evs.some((e) => e.type === "products" || e.type === "store_link")) state.view.push({ kind: "chips", items: ["もっと安いの", "評価が高いの", "量が多いの", "Amazonで探す"] });
     if (d.error) state.view.push({ kind: "ai", text: d.error === "rate_limited" ? d.message : "エラーが起きました: " + (d.message || d.error) });
     if (d.error && !(d.messages || []).length) state.messages.pop();
   } catch (e) {

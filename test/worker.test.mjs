@@ -96,3 +96,12 @@ claudeScript = [text("はい")];
 await post({ messages: [{ role: "user", content: [{ type: "text", text: "(ユーザーが写真を送った)" }] }, { role: "assistant", content: [{ type: "text", text: "洗剤ですね" }] }, { role: "user", content: "それ2つ" }] });
 assert.equal(calls.find((c) => c.url.includes("anthropic")).body.model, "claude-haiku-5-5"); // 写真のあとは Haiku に戻る
 console.log("ok: model switching");
+
+// 9. 写真の商品と「同じ商品/近い商品」の印を画面に渡す
+claudeScript = [tool("mark_matches", { identified: "コーヒー豆 1kg", exact: ["rakuten:shop:123"], similar: [] }), text("これはコーヒー豆 1kgですね")];
+r = await post({ messages: [{ role: "user", content: "これ" }] });
+const mk = r.events.find((e) => e.type === "matches");
+assert.equal(mk.identified, "コーヒー豆 1kg");
+assert.deepEqual(mk.exact, ["rakuten:shop:123"]);
+assert.deepEqual(mk.similar, []);
+console.log("ok: match marks");
