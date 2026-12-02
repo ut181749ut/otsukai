@@ -11,12 +11,13 @@ const SYSTEM = `あなたは「おつかいAI」。ユーザーの買い物を�
 写真・スクショが来たとき(最重要):
 - 写っている商品を特定する。ブランド・商品名・シリーズ・型番・容量/サイズ・色・入数・JANコード(バーコードの数字)など、読み取れる文字は全部読む。通販サイトやSNSのスクショなら、画面に書かれた商品名・値段・店名をそのまま使う。
 - 一番細かい手がかりから探す: JAN(バーコードの数字)が読めたら search_products の jan に入れる(keyword には商品名)。型番があれば keyword に入れる。なければ「ブランド+商品名+容量」。見つからないときだけ言葉をゆるめて探し直す(最大3回)。
-- 結果が出たら必ず mark_matches を呼び、写真と「同じ商品」(ブランド・商品名・容量/サイズ・色・入数がすべて一致)と「近い商品」を分ける。容量違い・セット売り・色違い・互換品・中古は「同じ商品」に入れない。
+- show_products で、写真と「同じ商品」(ブランド・商品名・容量/サイズ・色・入数がすべて一致)を exact、「近い商品」を similar にして出す。容量違い・セット売り・色違い・互換品・中古は exact にしない。
 - 返事は「これは〇〇(容量など)ですね」と特定した内容を1行で言ってから、同じ商品があれば一番安いものを、なければ近い物だとはっきり伝える。
 文字で頼まれたとき:
 - 聞き返さない。予算や好みが分からなくても、まずそれらしい候補を探して出す(絞り込みは画面のボタンでできる)。本当に何を探せばいいか分からないときだけ短く1つ聞く。
 共通:
-- 候補は最大3つ。店・値段・送料と、選んだ理由を一言ずつ。1個あたり・100mlあたりなど単価が違う物は単価も比べる。
+- 探し終わったら必ず show_products で、見せる商品だけを選んで出す(最大5つ、おすすめ順)。袋・アクセサリー・カード類など頼まれた物と違う物は絶対に入れない。安い順で探すと関係ない安物が混ざるので、まず standard(おすすめ順)で探し、値段は max_price で絞る。
+- 本文で紹介する候補は最大3つで、show_products で出した商品と同じもの・同じ順番にする。値段やレビュー数は検索結果の数字をそのまま使い、別の商品の数字と混ぜない。店・値段・送料と、選んだ理由を一言ずつ。1個あたり・100mlあたりなど単価が違う物は単価も比べる。
 - 商品カードには「買う」ボタンが付いているので、本文にURLや買い方の説明を書かない。ユーザーが「それにする」などと言ったら show_checkout を呼ぶ。
 - Amazonが検索結果へのリンクだけのときは、値段の比較はせず「Amazonでも探せます」と一言添えるだけにする。
 - ユーザーが店を指定したら store で絞る。送料別の商品は送料がかかる可能性を伝える。
@@ -41,16 +42,26 @@ const TOOLS = [
     },
   },
   {
-    name: "mark_matches",
-    description: "search_products の結果のうち、写真・スクショの商品と同じ物と近い物を画面に示す。写真から探したときは必ず呼ぶ。",
+    name: "show_products",
+    description: "search_products で見つけた中から、ユーザーに見せる商品(最大5つ)を選んで画面にカードで出す。探したら必ず最後に呼ぶ。関係ない商品は入れない。",
     input_schema: {
       type: "object",
       properties: {
-        identified: { type: "string", description: "写真から特定した商品(例: アタックZERO 詰め替え 1620g)" },
-        exact: { type: "array", items: { type: "string" }, description: "同じ商品の item_code" },
-        similar: { type: "array", items: { type: "string" }, description: "近い商品の item_code" },
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              item_code: { type: "string" },
+              match: { type: "string", enum: ["exact", "similar", "none"], description: "写真・スクショから探したとき: exact=同じ商品(ブランド・商品名・容量・色・入数がすべて一致)、similar=近い商品。文字で頼まれたときは none" },
+            },
+            required: ["item_code"],
+          },
+          description: "おすすめ順",
+        },
+        identified: { type: "string", description: "写真・スクショから特定した商品(例: アタックZERO 詰め替え 1620g)。文字で頼まれたときは省略" },
       },
-      required: ["identified", "exact"],
+      required: ["items"],
     },
   },
   {
@@ -125,12 +136,12 @@ async function chat(req, env) {
   const messages = Array.isArray(b.messages) ? cleanMessages(b.messages) : [];
   if (!messages.length) return json({ error: "no_messages" }, 400);
 
-  const ctx = { env, events: [] };
+  const ctx = { env, events: [], found: new Map(), lastSearch: null, shown: false, amazonLink: null };
   const model = pickModel(env, messages);
   const added = [];
   for (let step = 0; step < MAX_STEPS; step++) {
     const res = await claude(env, model, [...messages, ...added]);
-    if (res.error) return json({ error: "ai_error", message: res.error, messages: added, events: ctx.events }, 502);
+    if (res.error) { finishEvents(ctx); return json({ error: "ai_error", message: res.error, messages: added, events: ctx.events }, 502); }
     added.push({ role: "assistant", content: res.content });
     if (res.stop_reason !== "tool_use") break;
     const results = [];
@@ -143,7 +154,14 @@ async function chat(req, env) {
     }
     added.push({ role: "user", content: results });
   }
+  finishEvents(ctx);
   return json({ messages: added, events: ctx.events });
+}
+
+// AIが show_products を呼び忘れたら、最後の検索結果を出す。Amazonのリンクは最後に1つだけ
+function finishEvents(ctx) {
+  if (!ctx.shown && ctx.lastSearch?.length) ctx.events.push({ type: "products", items: ctx.lastSearch.slice(0, 5) });
+  if (ctx.amazonLink) ctx.events.push(ctx.amazonLink);
 }
 
 // ---------- Claude ----------
@@ -186,15 +204,24 @@ async function runTool(ctx, name, input) {
       // AmazonのAPIがまだ使えない間は、Amazonの検索結果ページへのリンク(アソシエイトID付き)を出す
       const link = ["both", "amazon"].includes(input.store || "both") && !amazonReady(ctx.env) ? amazonSearchLink(ctx.env, input.keyword) : null;
       const items = await searchAll(ctx.env, input);
-      if (link) ctx.events.push({ type: "store_link", store: "Amazon", keyword: String(input.keyword || ""), url: link });
+      if (link) ctx.amazonLink = { type: "store_link", store: "Amazon", keyword: String(input.keyword || ""), url: link };
       if (items.error) return link ? { items: [], amazon_link_shown: true, note: "Amazonの検索結果へのリンクを画面に出した(値段は分からない)。" + (items.error === "no_store" ? "ほかの店は今は準備中で検索していない。「見つからなかった」とは言わず、Amazonのリンクから探せることだけ短く伝える。" : "他の店: " + (items.message || items.error)) } : items;
-      ctx.events.push({ type: "products", items });
+      for (const it of items) ctx.found.set(it.item_code, it);
+      ctx.lastSearch = items;
       return { searched: searchedStores(ctx.env, input.store), items: items.map(({ image, ...rest }) => rest), ...(link ? { amazon_link_shown: true, note: "Amazonは検索結果ページへのリンクだけ画面に出した(値段は分からない)" } : {}) };
     }
-    case "mark_matches": {
-      const list = (a) => (Array.isArray(a) ? a.map(String).slice(0, 20) : []);
-      ctx.events.push({ type: "matches", identified: String(input.identified || "").slice(0, 100), exact: list(input.exact), similar: list(input.similar) });
-      return { ok: true };
+    case "show_products": {
+      // AIが選んだ商品だけをカードにする(検索で混ざった関係ない商品は出さない)
+      const picks = (Array.isArray(input.items) ? input.items : []).slice(0, 5);
+      const items = [];
+      for (const p of picks) {
+        const it = ctx.found.get(String(p?.item_code || ""));
+        if (it && !items.some((x) => x.item_code === it.item_code)) items.push({ ...it, ...(p.match === "exact" || p.match === "similar" ? { match: p.match } : {}) });
+      }
+      if (!items.length) return { error: "no_items", message: "item_code は search_products の結果から選んでください" };
+      ctx.shown = true;
+      ctx.events.push({ type: "products", items, ...(input.identified ? { identified: String(input.identified).slice(0, 100) } : {}) });
+      return { ok: true, shown: items.length };
     }
     case "show_checkout": {
       // AIの言った値段ではなく、お店の今の値段と商品ページを使う

@@ -98,10 +98,19 @@ assert.equal(calls.find((c) => c.url.includes("anthropic")).body.model, "claude-
 console.log("ok: model switching");
 
 // 9. 写真の商品と「同じ商品/近い商品」の印を画面に渡す
-claudeScript = [tool("mark_matches", { identified: "コーヒー豆 1kg", exact: ["rakuten:shop:123"], similar: [] }), text("これはコーヒー豆 1kgですね")];
+// 検索で出た商品のうち、AIが選んだものだけをカードにする(関係ない商品は出さない)
+items = [ITEM, { ...ITEM, itemCode: "shop:999", itemName: "ラッピング袋", itemPrice: 11 }];
+claudeScript = [tool("search_products", { keyword: "コーヒー豆" }), tool("show_products", { identified: "コーヒー豆 1kg", items: [{ item_code: "rakuten:shop:123", match: "exact" }, { item_code: "rakuten:nothing" }] }), text("これはコーヒー豆 1kgですね")];
 r = await post({ messages: [{ role: "user", content: "これ" }] });
-const mk = r.events.find((e) => e.type === "matches");
-assert.equal(mk.identified, "コーヒー豆 1kg");
-assert.deepEqual(mk.exact, ["rakuten:shop:123"]);
-assert.deepEqual(mk.similar, []);
-console.log("ok: match marks");
+const shown = r.events.filter((e) => e.type === "products");
+assert.equal(shown.length, 1);
+assert.equal(shown[0].identified, "コーヒー豆 1kg");
+assert.deepEqual(shown[0].items.map((i) => i.item_code), ["rakuten:shop:123"]);
+assert.equal(shown[0].items[0].match, "exact");
+items = [ITEM];
+
+// AIが show_products を忘れたら、最後の検索結果を出す
+claudeScript = [tool("search_products", { keyword: "コーヒー豆" }), text("どうぞ")];
+r = await post({ messages: [{ role: "user", content: "コーヒー豆" }] });
+assert.equal(r.events.filter((e) => e.type === "products").length, 1);
+console.log("ok: show only picked products");

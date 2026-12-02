@@ -238,18 +238,13 @@ async function ask(text, hidden, img) {
     const r = await fetch(API + "/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: state.messages }) });
     const d = await r.json();
     // 画面用の出来事(商品カード・注文ボタン)を、AIの文の前に並べる
-    // 「同じ商品/近い商品」の印を商品カードに付け、同じ商品を前に並べる
+    // 商品カード: 「同じ商品」を前に、あとはAIのおすすめ順
     const evs = d.events || [];
-    const m = evs.filter((e) => e.type === "matches").pop();
-    evs.filter((e) => e.type !== "matches").forEach((e) => {
+    evs.forEach((e) => {
       if (e.type !== "products") return state.view.push({ kind: e.type, ...e });
-      let items = e.items;
-      if (m) {
-        const rank = { exact: 0, similar: 1, undefined: 2 };
-        items = items.map((it) => ({ ...it, match: m.exact.includes(it.item_code) ? "exact" : m.similar.includes(it.item_code) ? "similar" : undefined }))
-          .sort((a, b) => rank[a.match] - rank[b.match] || a.price - b.price);
-      }
-      state.view.push({ kind: "products", items, identified: m?.identified });
+      const rank = (it) => (it.match === "exact" ? 0 : 1);
+      const items = e.items.map((it, i) => ({ ...it, _i: i })).sort((a, b) => rank(a) - rank(b) || a._i - b._i);
+      state.view.push({ kind: "products", items, identified: e.identified });
     });
     (d.messages || []).forEach((m) => {
       state.messages.push(m);
