@@ -122,3 +122,11 @@ const chs = r.events.filter((e) => e.type === "choices");
 assert.equal(chs.length, 1);
 assert.deepEqual(chs[0].choices, ["1番を買う", "もっと安いの"]);
 console.log("ok: choices");
+
+// 11. 前の返事の thinking ブロックは送り返さない(設定変更後のエラー防止)
+calls = [];
+claudeScript = [text("はい")];
+await post({ messages: [{ role: "user", content: "a" }, { role: "assistant", content: [{ type: "thinking", thinking: "x", signature: "old" }, { type: "text", text: "b" }] }, { role: "user", content: "c" }] });
+const sentMsgs = calls.find((c) => c.url.includes("anthropic")).body.messages;
+assert.ok(!JSON.stringify(sentMsgs).includes('"thinking"'));
+console.log("ok: drop old thinking");

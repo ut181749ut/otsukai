@@ -140,6 +140,11 @@ const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif
 // 画面から来たメッセージのうち、写真は base64 の画像だけを通す(URL参照などは捨てる)
 export function cleanMessages(list) {
   return list.slice(-40).map((m) => {
+    // 前の返事の「考え中」の部分は送り返さない。設定やモデルが変わると、そのせいでエラーになる
+    if (m?.role === "assistant" && Array.isArray(m.content)) {
+      const content = m.content.filter((c) => c?.type !== "thinking" && c?.type !== "redacted_thinking");
+      return { ...m, content: content.length ? content : [{ type: "text", text: "(考え中)" }] };
+    }
     if (m?.role !== "user" || !Array.isArray(m.content)) return m;
     return { ...m, content: m.content.filter((c) => c?.type !== "image" || (c.source?.type === "base64" && IMAGE_TYPES.has(c.source.media_type))) };
   });
