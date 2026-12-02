@@ -246,10 +246,13 @@ async function ask(text, hidden, img) {
       const items = e.items.map((it, i) => ({ ...it, _i: i })).sort((a, b) => rank(a) - rank(b) || a._i - b._i);
       state.view.push({ kind: "products", items, identified: e.identified });
     });
+    // AIの文は、最後に書いたものだけ見せる(途中の「探します」や、同じ文の書き直しを重ねて出さない)
+    let lastText = "";
     (d.messages || []).forEach((m) => {
       state.messages.push(m);
-      if (m.role === "assistant") { const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim(); if (t) state.view.push({ kind: "ai", text: t }); }
+      if (m.role === "assistant") { const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim(); if (t) lastText = t; }
     });
+    if (lastText) state.view.push({ kind: "ai", text: lastText });
     // 候補が出たら、打たずに絞り込めるボタンを出す(前のボタンは消す)
     state.view = state.view.filter((v) => v.kind !== "chips");
     if (evs.some((e) => e.type === "products" || e.type === "store_link")) state.view.push({ kind: "chips", items: ["もっと安いの", "評価が高いの", "量が多いの", "Amazonで探す"] });
