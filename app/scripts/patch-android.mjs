@@ -1,7 +1,7 @@
 // `npx cap add android` で作った Android プロジェクトに、おつかいAI独自の部品を足す(何度実行しても1回分だけ)
 // - 共有を受け取る見えない画面(QuickShareActivity): 画面を切り替えず、裏で送って探す
 // - 送信と結果待ち(WorkManager)、［買う］付きの通知
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, cpSync } from "node:fs";
 
 const api = (process.env.OTSUKAI_API || "").replace(/\/$/, "");
 if (!/^https:\/\/[^/]+$/.test(api)) { console.error("OTSUKAI_API に公開したおつかいAIのURL(https://…)を入れてください"); process.exit(1); }
@@ -56,3 +56,7 @@ if (!g.includes("androidx.work:work-runtime")) {
   writeFileSync(gPath, g);
   console.log("WorkManager を build.gradle に足しました");
 }
+
+// 4. アプリのアイコン(黄色地にスクショの枠と虫めがね)
+cpSync("android-extra/res", "android/app/src/main/res", { recursive: true });
+console.log("アイコンを入れました");
