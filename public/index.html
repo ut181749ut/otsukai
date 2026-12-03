@@ -98,6 +98,8 @@
   #pv img { height:46px; width:46px; object-fit:cover; border-radius:8px; }
   #pv button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:var(--ink); color:#fff; font-size:12px; line-height:20px; }
   .pr { max-width:640px; margin:0 auto; color:var(--sub); font-size:10px; padding:0 16px 16px; }
+  .ic { display:inline-flex; vertical-align:-.17em; margin-right:.3em; }
+  .ic svg { width:1.15em; height:1.15em; }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
 </style>
 </head>
@@ -105,7 +107,7 @@
 <header>
   <h1>おつかいAI</h1>
   <div>
-    <button id="tabInbox" type="button">気になったもの<b id="inboxBadge" hidden></b></button>
+    <button id="tabInbox" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/></svg></span>気になったもの<b id="inboxBadge" hidden></b></button>
     <button id="newBtn">新しい買い物</button>
   </div>
 </header>
@@ -113,7 +115,7 @@
 <section id="inbox" hidden>
   <div class="ibar">
     <div class="hint">ショートを見ながら、スクショを「共有 → おつかいAI」へ。見るのを止めずに、ここに貯まります。</div>
-    <label class="iadd">写真を追加<input id="ifile" type="file" accept="image/*" hidden></label>
+    <label class="iadd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>写真を追加<input id="ifile" type="file" accept="image/*" hidden></label>
   </div>
   <div id="ilist"></div>
 </section>
@@ -141,6 +143,10 @@ let state = store.get("otsukai.state", null) || fresh();
 function fresh() { return { id: crypto.randomUUID(), messages: [], view: [] }; }
 function save() { store.set("otsukai.state", state); }
 
+const ICONS = {"inbox": "<path d=\"M3 13h5l1.5 3h5L16 13h5\"/><path d=\"M5.5 5h13L21 13v6H3v-6z\"/>", "camera": "<path d=\"M4 8h3l2-3h6l2 3h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6\"/><path d=\"M16 16l4.5 4.5\"/>", "cart": "<path d=\"M3 4h2l2.4 11h10.8l2-8H6.3\"/><circle cx=\"9\" cy=\"19.5\" r=\"1.3\"/><circle cx=\"17\" cy=\"19.5\" r=\"1.3\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "question": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4\"/><path d=\"M12 16.8v.2\"/>", "warn": "<path d=\"M12 3.5l9.5 16.5h-19z\"/><path d=\"M12 10v4.5\"/><path d=\"M12 17.3v.2\"/>", "chat": "<path d=\"M4 5h16v11H9.5L5 20v-4H4z\"/>"};
+// 線のアイコン(絵文字の代わり)。ic("search") のように使う
+function ic(name) { const x = document.createElement("span"); x.className = "ic"; x.setAttribute("aria-hidden", "true"); x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + "</svg>"; return x; }
+const withIc = (tag, cls, name, text) => { const e = el(tag, cls); e.append(ic(name), text); return e; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const postage = (it) => it.postage_included === true ? (it.store === "Yahoo!ショッピング" ? "送料無料" : "送料込") : it.postage_included === false ? "送料別" : it.store === "Yahoo!ショッピング" ? "条件付き送料無料" : "送料は注文画面で";
 // お店の画面は、アプリではアプリの中(Chromeカスタムタブ / Safari)で開き、閉じるとおつかいAIに戻る
@@ -157,7 +163,7 @@ function render() {
   const log = $("#log"); log.innerHTML = "";
   if (!state.view.length) {
     const w = el("div", "welcome");
-    w.append(el("div", null, "欲しいものを言うだけ。AIが楽天市場・Yahoo!ショッピング・Amazonから探して、注文画面まで案内します。"), el("div", null, "📷 切れた洗剤や、SNSで見かけた物のスクショを送れば、同じ物を探します。"), el("div", null, "スマホはホーム画面に追加すると、スクショの「共有」からすぐ頼めます。"));
+    w.append(el("div", null, "欲しいものを言うだけ。AIが楽天市場・Yahoo!ショッピング・Amazonから探して、注文画面まで案内します。"), withIc("div", null, "camera", "切れた洗剤や、SNSで見かけた物のスクショを送れば、同じ物を探します。"), el("div", null, "スマホはホーム画面に追加すると、スクショの「共有」からすぐ頼めます。"));
     const c = el("div", "chips");
     ["2000円以内でコーヒー豆を買って", "トイレットペーパーの安いやつ", "1000円くらいのプレゼント用ハンドクリーム"].forEach((t) => {
       const b = el("button", null, t); b.type = "button"; b.onclick = () => { $("#q").value = t; $("#q").focus(); }; c.append(b);
@@ -179,10 +185,10 @@ function draw(v) {
   if (v.kind === "products") {
     const row = el("div", "products");
     const wrap = el("div", "pwrap");
-    if (v.identified) { const d = el("div", "ident", "写真のもの: "); d.append(el("b", null, v.identified)); wrap.append(d); }
+    if (v.identified) { const d = withIc("div", "ident", "camera", "写真のもの: "); d.append(el("b", null, v.identified)); wrap.append(d); }
     v.items.forEach((it) => {
       const card = el("div", "p");
-      if (it.match === "exact") card.append(el("div", "mark same", "同じ商品"));
+      if (it.match === "exact") card.append(withIc("div", "mark same", "check", "同じ商品"));
       else if (it.match === "similar") card.append(el("div", "mark", "近い商品"));
       if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; card.append(im); }
       card.append(el("div", "n", it.name));
@@ -204,14 +210,14 @@ function draw(v) {
     return c;
   }
   if (v.kind === "store_link") {
-    const a = el("button", "slink", `Amazonで「${v.keyword}」を見る`); a.type = "button"; a.onclick = () => openStore(v.url);
+    const a = withIc("button", "slink", "search", `Amazonで「${v.keyword}」を見る`); a.type = "button"; a.onclick = () => openStore(v.url);
     return a;
   }
   if (v.kind === "checkout") {
     const box = el("div", "buy"), row = el("div", "row");
     if (v.item.image) { const im = el("img"); im.src = v.item.image; im.alt = ""; row.append(im); }
     row.append(el("div", "hint", v.item.name + " ×" + v.qty));
-    const tag = el("div", "tag"), y = el("div", "yen"); y.append(el("small", null, "合計 ¥"), Number(v.amount).toLocaleString("ja-JP"));
+    const tag = el("div", "tag"), y = el("div", "yen"); y.append(ic("cart"), el("small", null, "合計 ¥"), Number(v.amount).toLocaleString("ja-JP"));
     tag.append(y, el("div", "s", postage(v.item))); box.append(row, tag);
     const store = v.item.store || "楽天市場";
     const a = el("a", null, store + "で注文する"); a.href = v.url; a.rel = "noopener sponsored"; a.onclick = (e) => { e.preventDefault(); openStore(v.url); };
@@ -382,20 +388,20 @@ function drawInbox() {
     const d = el("div", "ent");
     const th = el("img", "th"); th.alt = ""; if (e.thumb) th.src = e.thumb; d.append(th);
     const b = el("div", "body");
-    b.append(el("div", "st2 " + e.status, STATUS[e.status] || e.status));
+    b.append(withIc("div", "st2 " + e.status, { pending: "search", found: "check", not_found: "question", error: "warn" }[e.status] || "search", STATUS[e.status] || e.status));
     if (e.identified) b.append(el("div", "idn", e.identified)); else if (e.text) b.append(el("div", "idn", e.text.slice(0, 40)));
     (e.items || []).forEach((it, i) => {
       const t = el("div", "top");
       if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; t.append(im); }
       const tx = el("div", "tx");
-      tx.append(el("div", "nm", (it.match === "exact" ? "【同じ商品】" : "") + it.name), (() => { const d = el("div", "s"); d.append(el("b", null, yen(it.price)), " " + postage(it) + " / " + it.store); return d; })());
+      tx.append(it.match === "exact" ? withIc("div", "nm", "check", it.name) : el("div", "nm", it.name), (() => { const d = el("div", "s"); d.append(el("b", null, yen(it.price)), " " + postage(it) + " / " + it.store); return d; })());
       const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
       t.append(tx, buy); b.append(t);
     });
     const acts = el("div", "acts");
-    const btn = (label, fn) => { const x = el("button", null, label); x.type = "button"; x.onclick = fn; acts.append(x); };
-    if (e.amazon) btn("Amazonで見る", () => openStore(e.amazon.url));
-    if (e.status !== "pending") btn("相談する", () => { showTab("chat"); ask((e.identified || e.text || "この商品") + " を探して"); });
+    const btn = (label, fn, icon) => { const x = icon ? withIc("button", null, icon, label) : el("button", null, label); x.type = "button"; x.onclick = fn; acts.append(x); };
+    if (e.amazon) btn("Amazonで見る", () => openStore(e.amazon.url), "search");
+    if (e.status !== "pending") btn("相談する", () => { showTab("chat"); ask((e.identified || e.text || "この商品") + " を探して"); }, "chat");
     if (e.status === "error") btn("↻ もう一度", async () => { await inboxApi("retry", { id: e.id }); loadInbox(); });
     btn("🗑 消す", async () => { await inboxApi("delete", { id: e.id }); loadInbox(); });
     b.append(acts); d.append(b); box.append(d);
