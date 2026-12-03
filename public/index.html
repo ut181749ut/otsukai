@@ -6,81 +6,106 @@
 <title>おつかいAI — 言うだけ・撮るだけで買い物</title>
 <meta name="otsukai-api" content="">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <style>
-  :root { --bg:#f3f5f8; --card:#fff; --ink:#111827; --sub:#6b7280; --line:#e1e5eb; --accent:#2563eb; --ok:#0f766e; --warn:#b45309; --ng:#dc2626; }
-  * { box-sizing: border-box; }
+  /* 店頭の値札がモチーフ。黄色は値段にだけ使う。ほかは白と黒 */
+  :root { --paper:#fff; --ink:#000; --sub:#767676; --line:#e6e6e6; --soft:#f3f3f3; --tag:#ffe14d; --red:#e60012; }
+  * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; z-index:2; }
-  header h1 { font-size:18px; margin:0; }
-  header h1 span { color:var(--accent); }
-  header button { background:none; border:1px solid var(--line); border-radius:8px; padding:6px 10px; cursor:pointer; font-size:13px; }
-  #log { max-width:680px; margin:0 auto; padding:16px 16px 140px; display:flex; flex-direction:column; gap:10px; }
-  .msg { max-width:85%; padding:10px 14px; border-radius:14px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
-  .user { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:4px; }
-  .ai { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
-  .products { display:flex; gap:10px; overflow-x:auto; padding:2px 0 6px; }
-  .p { flex:0 0 170px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px; font-size:12px; }
-  .p img { width:100%; aspect-ratio:1; object-fit:contain; background:#f1f4f8; border-radius:8px; }
-  .p .n { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin:6px 0 4px; }
-  .p .pr { font-weight:700; font-size:15px; }
-  .p .s { color:var(--sub); }
-  .p { display:flex; flex-direction:column; }
-  .p.exact { border:2px solid var(--ok); }
-  .badge { font-size:11px; font-weight:700; color:var(--sub); margin-bottom:4px; }
-  .badge.ok { color:var(--ok); }
-  .buyb { margin-top:auto; padding:8px; border:0; border-radius:8px; background:var(--ok); color:#fff; font-weight:700; cursor:pointer; }
-  .p .n { margin-bottom:4px; }
-  .pwrap { display:flex; flex-direction:column; gap:6px; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 10px; background:var(--paper); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:22px; font-weight:900; letter-spacing:-.02em; margin:0; }
+  header div { display:flex; gap:16px; }
+  header button { background:none; border:0; padding:4px 0; cursor:pointer; font-size:14px; font-weight:600; color:var(--sub); border-bottom:2px solid transparent; }
+  #tabInbox.on { color:var(--ink); border-bottom-color:var(--ink); }
+  #inboxBadge { margin-left:4px; background:var(--red); color:#fff; border-radius:999px; padding:0 6px; font-size:11px; }
+
+  #log { max-width:640px; margin:0 auto; padding:8px 16px 24px; display:flex; flex-direction:column; gap:14px; }
+  .msg { line-height:1.75; white-space:pre-wrap; word-break:break-word; font-size:15px; }
+  .user { align-self:flex-end; max-width:80%; background:var(--ink); color:#fff; padding:9px 14px; border-radius:18px 18px 4px 18px; }
+  .ai { align-self:flex-start; max-width:92%; padding:0 2px; }
+  .photo { align-self:flex-end; max-width:150px; border-radius:10px; }
+
+  .pwrap { display:flex; flex-direction:column; gap:8px; }
   .ident { font-size:13px; color:var(--sub); }
-  .chips.qr { justify-content:flex-start; margin-top:0; }
-  .p .st { display:inline-block; margin-top:6px; font-size:10px; padding:1px 6px; border-radius:999px; background:#eef2f7; color:#475569; }
-  .buy { background:var(--card); border:2px solid var(--ok); border-radius:12px; padding:12px; font-size:14px; }
-  .buy a { display:block; text-align:center; margin-top:8px; background:var(--ok); color:#fff; text-decoration:none; padding:12px; border-radius:10px; font-weight:700; }
-  .hint { color:var(--sub); font-size:12px; }
-  header div { display:flex; gap:6px; }
-  #tabInbox.on { background:var(--accent); color:#fff; border-color:var(--accent); }
-  #inboxBadge { margin-left:4px; background:var(--ng); color:#fff; border-radius:999px; padding:0 6px; font-size:11px; }
-  #inbox { max-width:680px; margin:0 auto; padding:12px 16px 40px; }
-  .ibar { display:flex; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px; }
-  .iadd { flex:0 0 auto; border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 12px; font-size:13px; cursor:pointer; }
-  .ent { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:10px; display:flex; gap:10px; }
-  .ent > img.th { width:64px; height:64px; object-fit:cover; border-radius:10px; flex:0 0 auto; background:#eee; }
+  .ident b { color:var(--ink); }
+  .products { display:flex; gap:12px; overflow-x:auto; padding:2px 0 8px; scroll-snap-type:x mandatory; }
+  .p { flex:0 0 164px; display:flex; flex-direction:column; font-size:12px; scroll-snap-align:start; }
+  .p img { width:100%; aspect-ratio:1; object-fit:contain; background:var(--soft); border-radius:6px; }
+  .p .n { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:8px 0 6px; line-height:1.5; }
+  .p .st { color:var(--sub); font-size:11px; margin-top:6px; }
+  /* 値札 */
+  .tag { background:var(--tag); padding:6px 8px 5px; border-radius:2px; }
+  .tag .yen { font-size:22px; font-weight:900; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .tag .yen small { font-size:13px; margin-right:1px; }
+  .tag .s { font-size:11px; }
+  .p .s { color:var(--sub); }
+  .tag .s { color:var(--ink); }
+  .p .rv { margin-top:4px; }
+  .mark { align-self:flex-start; font-size:11px; font-weight:700; margin-bottom:6px; padding:1px 7px; border-radius:999px; border:1.5px solid currentColor; color:var(--sub); }
+  .mark.same { color:#fff; background:var(--red); border-color:var(--red); }
+  .buyb { margin-top:8px; padding:9px; border:0; border-radius:6px; background:var(--ink); color:#fff; font-weight:700; cursor:pointer; }
+  .p .buyb { margin-top:auto; }
+  .p .sp { flex:1; min-height:8px; }
+
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips button { border:1.5px solid var(--ink); background:var(--paper); border-radius:6px; padding:7px 12px; cursor:pointer; font-size:14px; font-weight:600; text-align:left; }
+  .chips button:active { background:var(--ink); color:#fff; }
+  .slink { align-self:flex-start; background:none; border:0; border-bottom:1.5px solid var(--ink); padding:2px 0; font-size:14px; font-weight:600; cursor:pointer; text-align:left; }
+
+  .buy { border:1.5px solid var(--ink); border-radius:8px; padding:14px; font-size:14px; display:flex; flex-direction:column; gap:8px; }
+  .buy .row { display:flex; gap:12px; align-items:center; }
+  .buy img { width:64px; height:64px; object-fit:contain; border-radius:6px; background:var(--soft); }
+  .buy .tag { align-self:flex-start; }
+  .buy a { display:block; text-align:center; background:var(--ink); color:#fff; text-decoration:none; padding:13px; border-radius:6px; font-weight:700; }
+  .hint { color:var(--sub); font-size:12px; line-height:1.6; }
+
+  .welcome { padding:28px 2px 8px; }
+  .welcome h2 { font-size:30px; font-weight:900; letter-spacing:-.02em; margin:0 0 10px; }
+  .welcome p { margin:0 0 6px; color:var(--sub); line-height:1.7; font-size:14px; }
+  .welcome .chips { margin-top:18px; flex-direction:column; align-items:flex-start; }
+
+  #inbox { max-width:640px; margin:0 auto; padding:8px 16px 40px; }
+  .ibar { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
+  .iadd { flex:0 0 auto; border:1.5px solid var(--ink); border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  .ent { border-bottom:1px solid var(--line); padding:12px 0; display:flex; gap:12px; }
+  .ent > img.th { width:64px; height:64px; object-fit:cover; border-radius:6px; flex:0 0 auto; background:var(--soft); }
   .ent .body { flex:1; min-width:0; }
   .ent .st2 { font-size:12px; color:var(--sub); }
+  .ent .st2.found { color:var(--ink); font-weight:700; }
   .ent .idn { font-weight:700; margin:2px 0 6px; }
-  .top { display:flex; gap:8px; align-items:center; border-top:1px dashed var(--line); padding-top:6px; margin-top:4px; }
-  .top img { width:48px; height:48px; object-fit:contain; background:#f1f4f8; border-radius:8px; }
+  .top { display:flex; gap:10px; align-items:center; padding-top:8px; }
+  .top img { width:44px; height:44px; object-fit:contain; background:var(--soft); border-radius:4px; }
   .top .tx { flex:1; min-width:0; font-size:12px; }
   .top .tx .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .top .buyb { margin:0; padding:6px 12px; }
-  .acts { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
-  .acts button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
-  .slink { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-size:13px; color:var(--ink); text-decoration:none; }
-  .buy img { width:72px; height:72px; object-fit:contain; float:left; margin-right:10px; border-radius:8px; background:#f1f4f8; }
-  form#f { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:10px; display:flex; gap:8px; justify-content:center; }
-  form#f textarea { flex:1; max-width:600px; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; height:46px; }
-  form#f button { background:var(--accent); color:#fff; border:0; border-radius:12px; padding:0 18px; font-weight:700; cursor:pointer; }
-  form#f button:disabled { opacity:.5; }
-  #cam { display:flex; align-items:center; justify-content:center; width:46px; border:1px solid var(--line); border-radius:12px; font-size:22px; cursor:pointer; background:var(--card); }
+  .top .tx .s b { background:var(--tag); padding:0 4px; color:var(--ink); }
+  .top .buyb { margin:0; padding:6px 14px; }
+  .acts { display:flex; gap:14px; margin-top:8px; flex-wrap:wrap; }
+  .acts button { border:0; background:none; padding:0; font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+
+  form#f { position:fixed; bottom:0; left:0; right:0; background:var(--paper); border-top:1px solid var(--line); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; justify-content:center; align-items:center; }
+  form#f textarea { flex:1; max-width:560px; resize:none; border:0; background:var(--soft); border-radius:10px; padding:12px; font:inherit; font-size:15px; height:46px; }
+  form#f textarea:focus { outline:1.5px solid var(--ink); }
+  #send { background:var(--ink); color:#fff; border:0; border-radius:10px; height:46px; padding:0 16px; font-weight:700; cursor:pointer; }
+  #send:disabled { opacity:.35; }
+  #cam { display:flex; align-items:center; justify-content:center; width:46px; height:46px; border-radius:10px; cursor:pointer; background:var(--soft); }
+  #cam svg { width:24px; height:24px; }
   #pv { position:relative; }
-  #pv img { height:46px; width:46px; object-fit:cover; border-radius:10px; }
-  #pv button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; padding:0; border-radius:50%; background:#333; font-size:12px; line-height:20px; }
-  .photo { align-self:flex-end; max-width:160px; border-radius:12px; border:1px solid var(--line); }
-  .pr { text-align:center; color:var(--sub); font-size:11px; padding:4px 0 0; }
-  .welcome { text-align:center; color:var(--sub); padding:30px 10px; line-height:1.8; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:10px; }
-  .chips button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  #pv img { height:46px; width:46px; object-fit:cover; border-radius:8px; }
+  #pv button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:var(--ink); color:#fff; font-size:12px; line-height:20px; }
+  .pr { max-width:640px; margin:0 auto; color:var(--sub); font-size:10px; padding:0 16px 96px; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>おつかい<span>AI</span></h1>
+  <h1>おつかいAI</h1>
   <div>
-    <button id="tabInbox" type="button">📥 気になったもの<b id="inboxBadge" hidden></b></button>
+    <button id="tabInbox" type="button">気になったもの<b id="inboxBadge" hidden></b></button>
     <button id="newBtn">新しい買い物</button>
   </div>
 </header>
@@ -88,7 +113,7 @@
 <section id="inbox" hidden>
   <div class="ibar">
     <div class="hint">ショートを見ながら、スクショを「共有 → おつかいAI」へ。見るのを止めずに、ここに貯まります。</div>
-    <label class="iadd">📷 写真を追加<input id="ifile" type="file" accept="image/*" hidden></label>
+    <label class="iadd">写真を追加<input id="ifile" type="file" accept="image/*" hidden></label>
   </div>
   <div id="ilist"></div>
 </section>
@@ -98,8 +123,8 @@
 
 <form id="f">
   <div id="pv" hidden><img id="pvImg" alt=""><button type="button" id="pvX" aria-label="写真を外す">×</button></div>
-  <label id="cam" title="写真から探す">📷<input id="file" type="file" accept="image/*" hidden></label>
-  <textarea id="q" placeholder="例: 2000円以内でコーヒー豆を買って / 📷で写真から探す"></textarea>
+  <label id="cam" title="写真から探す" aria-label="写真から探す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input id="file" type="file" accept="image/*" hidden></label>
+  <textarea id="q" placeholder="欲しいものを書く"></textarea>
   <button id="send">送る</button>
 </form>
 
@@ -122,7 +147,7 @@ const postage = (it) => it.postage_included === true ? (it.store === "Yahoo!シ�
 function openStore(url) {
   if (!/^https:\/\//.test(url || "")) return;
   if (NATIVE) {
-    try { return window.Capacitor.registerPlugin("Browser").open({ url, presentationStyle: "popover", toolbarColor: "#2563eb" }); } catch {}
+    try { return window.Capacitor.registerPlugin("Browser").open({ url, presentationStyle: "popover", toolbarColor: "#000000" }); } catch {}
   }
   window.open(url, "_blank", "noopener");
 }
@@ -132,10 +157,10 @@ function render() {
   const log = $("#log"); log.innerHTML = "";
   if (!state.view.length) {
     const w = el("div", "welcome");
-    w.append(el("div", null, "欲しいものを言うだけ。AIが楽天市場・Yahoo!ショッピング・Amazonから探して、注文画面まで案内します。"), el("div", null, "📷 切れた洗剤や、SNSで見かけた物のスクショを送れば、同じ物を探します。"), el("div", null, "スマホはホーム画面に追加すると、スクショの「共有」からすぐ頼めます。"));
+    w.append(el("h2", null, "何を買う？"), el("p", null, "言葉か、スクショで。Yahoo!ショッピングとAmazonから探して、買う画面まで連れていきます。"));
     const c = el("div", "chips");
-    ["2000円以内でコーヒー豆を買って", "トイレットペーパーの安いやつ", "1000円くらいのプレゼント用ハンドクリーム"].forEach((t) => {
-      const b = el("button", null, t); b.type = "button"; b.onclick = () => { $("#q").value = t; $("#q").focus(); }; c.append(b);
+    ["2000円以内でコーヒー豆", "トイレットペーパーの安いやつ", "1000円くらいのハンドクリーム"].forEach((t) => {
+      const b = el("button", null, t); b.type = "button"; b.onclick = () => { if (!$("#send").disabled) ask(t); }; c.append(b);
     });
     w.append(c); log.append(w);
   }
@@ -154,15 +179,18 @@ function draw(v) {
   if (v.kind === "products") {
     const row = el("div", "products");
     const wrap = el("div", "pwrap");
-    if (v.identified) wrap.append(el("div", "ident", "📷 " + v.identified));
+    if (v.identified) { const d = el("div", "ident", "写真のもの: "); d.append(el("b", null, v.identified)); wrap.append(d); }
     v.items.forEach((it) => {
-      const card = el("div", "p" + (it.match === "exact" ? " exact" : ""));
-      if (it.match === "exact") card.append(el("div", "badge ok", "✅ 同じ商品"));
-      else if (it.match === "similar") card.append(el("div", "badge", "近い商品"));
+      const card = el("div", "p");
+      if (it.match === "exact") card.append(el("div", "mark same", "同じ商品"));
+      else if (it.match === "similar") card.append(el("div", "mark", "近い商品"));
       if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; card.append(im); }
-      if (it.store) card.append(el("div", "st", it.store));
-      card.append(el("div", "n", it.name), el("div", "pr", yen(it.price)), el("div", "s", postage(it) + " ・ " + it.shop));
-      if (it.review?.count) card.append(el("div", "s", "★" + it.review.average + "(" + it.review.count + "件)"));
+      card.append(el("div", "n", it.name));
+      const tag = el("div", "tag"), y = el("div", "yen"); y.append(el("small", null, "¥"), Number(it.price).toLocaleString("ja-JP"));
+      tag.append(y, el("div", "s", postage(it))); card.append(tag);
+      card.append(el("div", "st", (it.store || "") + (it.shop ? " / " + it.shop : "")));
+      if (it.review?.count) card.append(el("div", "s rv", "★" + it.review.average + "(" + it.review.count + "件)"));
+      card.append(el("div", "sp"));
       const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
       card.append(buy);
       row.append(card);
@@ -176,13 +204,15 @@ function draw(v) {
     return c;
   }
   if (v.kind === "store_link") {
-    const a = el("button", "slink", `🔎 Amazonで「${v.keyword}」を見る`); a.type = "button"; a.onclick = () => openStore(v.url);
+    const a = el("button", "slink", `Amazonで「${v.keyword}」を見る`); a.type = "button"; a.onclick = () => openStore(v.url);
     return a;
   }
   if (v.kind === "checkout") {
-    const box = el("div", "buy");
-    if (v.item.image) { const im = el("img"); im.src = v.item.image; im.alt = ""; box.append(im); }
-    box.append(el("div", null, `🛒 合計 ${yen(v.amount)}`), el("div", "hint", v.item.name + " ×" + v.qty + "(" + postage(v.item) + ")"));
+    const box = el("div", "buy"), row = el("div", "row");
+    if (v.item.image) { const im = el("img"); im.src = v.item.image; im.alt = ""; row.append(im); }
+    row.append(el("div", "hint", v.item.name + " ×" + v.qty));
+    const tag = el("div", "tag"), y = el("div", "yen"); y.append(el("small", null, "合計 ¥"), Number(v.amount).toLocaleString("ja-JP"));
+    tag.append(y, el("div", "s", postage(v.item))); box.append(row, tag);
     const store = v.item.store || "楽天市場";
     const a = el("a", null, store + "で注文する"); a.href = v.url; a.rel = "noopener sponsored"; a.onclick = (e) => { e.preventDefault(); openStore(v.url); };
     box.append(a, el("div", "hint", store + "の画面で内容を確かめてから注文を確定してください。"));
@@ -344,7 +374,7 @@ async function loadInbox() {
   clearTimeout(inboxTimer);
   if (entries.some((e) => e.status === "pending")) inboxTimer = setTimeout(loadInbox, 5000);
 }
-const STATUS = { pending: "🔎 探しています…", found: "✅ 見つかりました", not_found: "🤔 見つかりませんでした", error: "⚠️ うまく探せませんでした" };
+const STATUS = { pending: "探しています…", found: "見つかりました", not_found: "見つかりませんでした", error: "うまく探せませんでした" };
 function drawInbox() {
   const box = $("#ilist"); box.innerHTML = "";
   if (!entries.length) { box.append(el("div", "welcome", "まだありません。ショートを見ていて気になった物があったら、スクショを共有してみてください。")); return; }
@@ -352,20 +382,20 @@ function drawInbox() {
     const d = el("div", "ent");
     const th = el("img", "th"); th.alt = ""; if (e.thumb) th.src = e.thumb; d.append(th);
     const b = el("div", "body");
-    b.append(el("div", "st2", STATUS[e.status] || e.status));
+    b.append(el("div", "st2 " + e.status, STATUS[e.status] || e.status));
     if (e.identified) b.append(el("div", "idn", e.identified)); else if (e.text) b.append(el("div", "idn", e.text.slice(0, 40)));
     (e.items || []).forEach((it, i) => {
       const t = el("div", "top");
       if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; t.append(im); }
       const tx = el("div", "tx");
-      tx.append(el("div", "nm", (it.match === "exact" ? "✅ " : "") + it.name), el("div", "s", it.store + " ・ " + yen(it.price) + " ・ " + postage(it)));
+      tx.append(el("div", "nm", (it.match === "exact" ? "【同じ商品】" : "") + it.name), (() => { const d = el("div", "s"); d.append(el("b", null, yen(it.price)), " " + postage(it) + " / " + it.store); return d; })());
       const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
       t.append(tx, buy); b.append(t);
     });
     const acts = el("div", "acts");
     const btn = (label, fn) => { const x = el("button", null, label); x.type = "button"; x.onclick = fn; acts.append(x); };
-    if (e.amazon) btn("🔎 Amazonで見る", () => openStore(e.amazon.url));
-    if (e.status !== "pending") btn("💬 相談する", () => { showTab("chat"); ask((e.identified || e.text || "この商品") + " を探して"); });
+    if (e.amazon) btn("Amazonで見る", () => openStore(e.amazon.url));
+    if (e.status !== "pending") btn("相談する", () => { showTab("chat"); ask((e.identified || e.text || "この商品") + " を探して"); });
     if (e.status === "error") btn("↻ もう一度", async () => { await inboxApi("retry", { id: e.id }); loadInbox(); });
     btn("🗑 消す", async () => { await inboxApi("delete", { id: e.id }); loadInbox(); });
     b.append(acts); d.append(b); box.append(d);
