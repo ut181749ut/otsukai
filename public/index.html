@@ -6,11 +6,11 @@
 <title>おつかいAI — 言うだけ・撮るだけで買い物</title>
 <meta name="otsukai-api" content="">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#e8590c">
+<meta name="theme-color" content="#2563eb">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <style>
-  :root { --bg:#faf7f2; --card:#fff; --ink:#222; --sub:#777; --line:#e8e2d8; --accent:#e8590c; --ok:#2b8a3e; --warn:#e67700; --ng:#c92a2a; }
+  :root { --bg:#f3f5f8; --card:#fff; --ink:#111827; --sub:#6b7280; --line:#e1e5eb; --accent:#2563eb; --ok:#0f766e; --warn:#b45309; --ng:#dc2626; }
   * { box-sizing: border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--ink); }
@@ -24,7 +24,7 @@
   .ai { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
   .products { display:flex; gap:10px; overflow-x:auto; padding:2px 0 6px; }
   .p { flex:0 0 170px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px; font-size:12px; }
-  .p img { width:100%; aspect-ratio:1; object-fit:contain; background:#f3f3f3; border-radius:8px; }
+  .p img { width:100%; aspect-ratio:1; object-fit:contain; background:#f1f4f8; border-radius:8px; }
   .p .n { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin:6px 0 4px; }
   .p .pr { font-weight:700; font-size:15px; }
   .p .s { color:var(--sub); }
@@ -37,7 +37,7 @@
   .pwrap { display:flex; flex-direction:column; gap:6px; }
   .ident { font-size:13px; color:var(--sub); }
   .chips.qr { justify-content:flex-start; margin-top:0; }
-  .p .st { display:inline-block; margin-top:6px; font-size:10px; padding:1px 6px; border-radius:999px; background:#f1ece4; color:#555; }
+  .p .st { display:inline-block; margin-top:6px; font-size:10px; padding:1px 6px; border-radius:999px; background:#eef2f7; color:#475569; }
   .buy { background:var(--card); border:2px solid var(--ok); border-radius:12px; padding:12px; font-size:14px; }
   .buy a { display:block; text-align:center; margin-top:8px; background:var(--ok); color:#fff; text-decoration:none; padding:12px; border-radius:10px; font-weight:700; }
   .hint { color:var(--sub); font-size:12px; }
@@ -53,14 +53,14 @@
   .ent .st2 { font-size:12px; color:var(--sub); }
   .ent .idn { font-weight:700; margin:2px 0 6px; }
   .top { display:flex; gap:8px; align-items:center; border-top:1px dashed var(--line); padding-top:6px; margin-top:4px; }
-  .top img { width:48px; height:48px; object-fit:contain; background:#f3f3f3; border-radius:8px; }
+  .top img { width:48px; height:48px; object-fit:contain; background:#f1f4f8; border-radius:8px; }
   .top .tx { flex:1; min-width:0; font-size:12px; }
   .top .tx .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .top .buyb { margin:0; padding:6px 12px; }
   .acts { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
   .acts button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
   .slink { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-size:13px; color:var(--ink); text-decoration:none; }
-  .buy img { width:72px; height:72px; object-fit:contain; float:left; margin-right:10px; border-radius:8px; background:#f3f3f3; }
+  .buy img { width:72px; height:72px; object-fit:contain; float:left; margin-right:10px; border-radius:8px; background:#f1f4f8; }
   form#f { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:10px; display:flex; gap:8px; justify-content:center; }
   form#f textarea { flex:1; max-width:600px; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; height:46px; }
   form#f button { background:var(--accent); color:#fff; border:0; border-radius:12px; padding:0 18px; font-weight:700; cursor:pointer; }
@@ -122,7 +122,7 @@ const postage = (it) => it.postage_included === true ? (it.store === "Yahoo!シ�
 function openStore(url) {
   if (!/^https:\/\//.test(url || "")) return;
   if (NATIVE) {
-    try { return window.Capacitor.registerPlugin("Browser").open({ url, presentationStyle: "popover", toolbarColor: "#e8590c" }); } catch {}
+    try { return window.Capacitor.registerPlugin("Browser").open({ url, presentationStyle: "popover", toolbarColor: "#2563eb" }); } catch {}
   }
   window.open(url, "_blank", "noopener");
 }
