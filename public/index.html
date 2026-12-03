@@ -14,7 +14,7 @@
   :root { --paper:#fff; --ink:#000; --sub:#767676; --line:#e6e6e6; --soft:#f3f3f3; --tag:#ffe14d; --red:#e60012; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; padding-bottom:84px; }
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 10px; background:var(--paper); position:sticky; top:0; z-index:2; }
@@ -97,7 +97,7 @@
   #pv { position:relative; }
   #pv img { height:46px; width:46px; object-fit:cover; border-radius:8px; }
   #pv button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:var(--ink); color:#fff; font-size:12px; line-height:20px; }
-  .pr { max-width:640px; margin:0 auto; color:var(--sub); font-size:10px; padding:0 16px 96px; }
+  .pr { max-width:640px; margin:0 auto; color:var(--sub); font-size:10px; padding:0 16px 16px; }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
 </style>
 </head>
