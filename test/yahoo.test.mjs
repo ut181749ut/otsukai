@@ -31,9 +31,13 @@ await searchAll(env, { keyword: "アタックZERO", jan: "4901-3014-00000" });
 assert.equal(new URL(calls.at(-1)).searchParams.get("jan_code"), "4901301400000");
 assert.equal(new URL(calls.at(-1)).searchParams.get("query"), null);
 
-// 3. バリューコマースのIDがあれば付ける
-await searchAll({ ...env, YAHOO_VC_AFFILIATE_ID: "vc123" }, { keyword: "x" });
-assert.equal(new URL(calls.at(-1)).searchParams.get("affiliate_type"), "vc");
+// 3. バリューコマースのsid/pidがあれば、商品URLを紹介料つきのリンクに包む
+const vcItems = await searchAll({ ...env, YAHOO_VC_SID: "3791228", YAHOO_VC_PID: "892765593" }, { keyword: "x" });
+const vcUrl = new URL(vcItems[0].url);
+assert.equal(vcUrl.host, "ck.jp.ap.valuecommerce.com");
+assert.equal(vcUrl.searchParams.get("sid"), "3791228");
+assert.equal(vcUrl.searchParams.get("pid"), "892765593");
+assert.equal(vcUrl.searchParams.get("vc_url"), HIT.url);
 
 // 4. 会話: 探した店の名前をAIに渡し、Amazonのリンクも並べる。注文ボタンは取り直した値段で
 claude = [

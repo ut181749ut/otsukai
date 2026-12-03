@@ -1,6 +1,6 @@
 // Yahoo!ショッピング 商品検索API(v3)
 // 必要な値: YAHOO_CLIENT_ID(Yahoo!デベロッパーネットワークのClient ID)
-// 任意: YAHOO_VC_AFFILIATE_ID(バリューコマースのアフィリエイトID。入れると商品リンクに紹介料が付く)
+// 任意: YAHOO_VC_SID / YAHOO_VC_PID(バリューコマースのsid・pid。入れると商品リンクに紹介料が付く)
 
 const API = "https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch";
 
@@ -10,14 +10,19 @@ const SORTS = { "+itemPrice": "+price", "-reviewAverage": "-review_count", "-rev
 
 async function call(env, params) {
   const q = new URLSearchParams({ appid: env.YAHOO_CLIENT_ID, results: "5", in_stock: "true", ...params });
-  if (env.YAHOO_VC_AFFILIATE_ID) { q.set("affiliate_type", "vc"); q.set("affiliate_id", env.YAHOO_VC_AFFILIATE_ID); }
   const r = await fetch(`${API}?${q}`, { headers: { "User-Agent": "otsukai-ai/0.3" } });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return { error: "yahoo_error", message: d?.Error?.Message || d?.error?.message || "HTTP " + r.status };
-  return (d.hits || []).map(normalizeYahoo).filter((x) => x.url && x.price > 0);
+  return (d.hits || []).map((h) => normalizeYahoo(h, env)).filter((x) => x.url && x.price > 0);
 }
 
-export function normalizeYahoo(h) {
+// バリューコマースのMyLink形式。Yahooの商品URLを包むと、そのまま紹介料のつくリンクになる
+export function vcLink(env, url) {
+  if (!env?.YAHOO_VC_SID || !env?.YAHOO_VC_PID || !url) return url;
+  return `https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=${env.YAHOO_VC_SID}&pid=${env.YAHOO_VC_PID}&vc_url=${encodeURIComponent(url)}`;
+}
+
+export function normalizeYahoo(h, env) {
   const ship = Number(h?.shipping?.code);
   return {
     item_code: "yahoo:" + h.code,
@@ -28,7 +33,7 @@ export function normalizeYahoo(h) {
     postage_included: ship === 2 ? true : ship === 3 ? null : false,
     shop: h?.seller?.name || "",
     review: h?.review?.count ? { average: h.review.rate, count: h.review.count } : null,
-    url: h.url,
+    url: vcLink(env, h.url),
     image: h?.image?.medium || h?.image?.small,
     jan: h.janCode || undefined,
   };
