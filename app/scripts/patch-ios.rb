@@ -32,6 +32,8 @@ unless types.any? { |t| (t["CFBundleURLSchemes"] || []).include?(URL_SCHEME) }
   types << { "CFBundleURLName" => APP_ID, "CFBundleURLSchemes" => [URL_SCHEME] }
 end
 plist["CFBundleDisplayName"] = "おつかいAI"
+# HTTPS しか使わないので輸出コンプライアンスは免除。これでアップロードのたびに暗号化の質問が出ない
+plist["ITSAppUsesNonExemptEncryption"] = false
 Xcodeproj::Plist.write_to_path(plist, plist_path)
 
 # 3. 共有拡張のターゲット
