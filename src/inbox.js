@@ -1,6 +1,7 @@
 // 気になったものリスト(端末ごと)。共有された写真を受け取り、裏でAIに探させて結果をとっておく。
 // 端末ごとに1つの Durable Object。端末ID(アプリが作るランダムな文字列)が鍵の代わり。
 import { runBackground } from "./worker.js";
+import { sendPush } from "./push.js";
 
 const MAX_ENTRIES = 60;
 const MAX_IMAGE = 1_500_000; // base64 の文字数(約1.1MB)
@@ -34,6 +35,11 @@ export class InboxDO {
     const op = url.pathname.slice(1);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : null;
     if (op === "add" && body) return this.add(body);
+    // プッシュ通知の送り先(APNsトークン)を覚える。アプリが起動時に送ってくる
+    if (op === "token" && body) {
+      if (typeof body.token === "string" && body.token.length >= 32 && body.token.length <= 400) await this.ctx.storage.put("apns", body.token);
+      return json({ ok: true });
+    }
     if (op === "list") return json({ entries: await this.list() });
     if (op === "item") return json({ entry: (await this.ctx.storage.get("e:" + url.searchParams.get("id"))) || null });
     if (op === "delete" && body) { await this.ctx.storage.delete(["e:" + body.id, "img:" + body.id]); return json({ ok: true }); }
@@ -95,6 +101,21 @@ export class InboxDO {
       await this.ctx.storage.put("e:" + e.id, done);
       // 探し終わった写真は消す(サムネイルだけ残す)。失敗したときはやり直せるよう残す
       if (r.status !== "error") await this.ctx.storage.delete("img:" + e.id);
+      // 見つかった/見つからなかったらプッシュで知らせる(動画を見たままでも気づける)
+      if (r.status === "found" || r.status === "not_found") await this.notify(done);
     }
+  }
+
+  // 1件の結果をプッシュ通知する。トークンが無効(410)なら消す
+  async notify(e) {
+    const token = await this.ctx.storage.get("apns");
+    if (!token) return;
+    const top = (e.items && e.items[0]) || null;
+    const title = e.status === "found" ? "見つかりました" : "見つかりませんでした";
+    const body = e.status === "found"
+      ? (e.identified || top?.name || "商品") + (top?.price ? " ¥" + Number(top.price).toLocaleString("ja-JP") : "")
+      : (e.text || "共有したもの") + " は見つかりませんでした。タップして相談できます";
+    const r = await sendPush(this.env, token, { title, body, data: { entryId: e.id } }).catch(() => ({ error: "throw" }));
+    if (r?.error === "apns_410") await this.ctx.storage.delete("apns");
   }
 }

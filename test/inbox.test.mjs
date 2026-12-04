@@ -29,8 +29,10 @@ globalThis.fetch = async (url, init = {}) => {
   const res = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
   if (url.startsWith("https://shopping.yahooapis.jp/")) return res({ hits: [HIT] });
   if (url.includes("api.anthropic.com")) { aiCalls.push(JSON.parse(init.body)); return res(claude.shift()); }
+  if (url.startsWith("https://api.push.apple.com/")) { pushCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) }); return new Response("", { status: 200 }); }
   throw new Error("unexpected " + url);
 };
+let pushCalls = [];
 const api = async (path, method = "GET", body) =>
   (await worker.fetch(new Request("https://t" + path, method === "GET" ? {} : { method, body: JSON.stringify(body) }), env)).json();
 const DEV = "dev_abcdefghijklmnop";
@@ -66,6 +68,26 @@ assert.equal(e.items[0].match, "exact");
 assert.ok(e.amazon.url.includes("tag=otsukaiai-22"));
 assert.ok(!storage.m.has("img:" + add.id));
 assert.ok(e.thumb);
+
+// 3.5 プッシュ通知: トークンを登録しておくと、見つかったときにAPNs(本番)へ送られる
+const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const pkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", kp.privateKey)).toString("base64").replace(/(.{64})/g, "$1\n");
+env.APNS_KEY_P8 = "-----BEGIN PRIVATE KEY-----\n" + pkcs8 + "\n-----END PRIVATE KEY-----\n";
+env.APNS_KEY_ID = "ABC123DEF4"; env.APNS_TEAM_ID = "TEAM123456";
+assert.ok((await api("/api/inbox/token", "POST", { device: DEV, token: "a".repeat(64) })).ok);
+const addP = await api("/api/inbox/add", "POST", { device: DEV, image: "DDDD" });
+claude = [
+  { stop_reason: "tool_use", content: [{ type: "tool_use", id: "a", name: "search_products", input: { keyword: "コーヒー豆" } }] },
+  { stop_reason: "tool_use", content: [{ type: "tool_use", id: "b", name: "show_products", input: { identified: "コーヒー豆 500g", items: [{ item_code: "yahoo:s_1", match: "exact" }] } }] },
+  { stop_reason: "end_turn", content: [{ type: "text", text: "見つかりました" }] },
+];
+pushCalls = [];
+await obj.alarm();
+assert.equal(pushCalls.length, 1);
+assert.ok(String(pushCalls[0].headers.authorization).startsWith("bearer "));
+assert.equal(pushCalls[0].headers["apns-topic"], "io.github.ut181749ut.otsukai");
+assert.equal(pushCalls[0].body.aps.alert.title, "見つかりました");
+await api("/api/inbox/delete", "POST", { device: DEV, id: addP.id });
 
 // 4. AIが失敗したら「エラー」で残り、写真は残る → やり直せる
 const add2 = await api("/api/inbox/add", "POST", { device: DEV, image: "CCCC" });
