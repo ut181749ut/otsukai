@@ -76,7 +76,7 @@ class ShareViewController: UIViewController {
         } catch { return false }
     }
 
-    // アプリと共通の端末ID(App Group)。無ければ作る。アプリ側は OtsukaiBridge で同じ値を読む
+    // アプリと共通の端末ID(App Group)。無ければ作る。アプリ側は AppDelegate で同じ App Group の値を使う
     private func deviceId() -> String {
         let d = UserDefaults(suiteName: APP_GROUP_ID)
         if let id = d?.string(forKey: "otsukai.device"), !id.isEmpty { return id }

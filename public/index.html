@@ -182,12 +182,11 @@ function render() {
     const ver = ($('meta[name="otsukai-build"]')?.content || "").trim();
     const vEl = el("div", "ver", "ver " + ver);
     w.append(vEl); log.append(w);
-    // 診断: どのプラグインが使えるか(1=OK, 0=NG)。原因切り分け用
+    // 診断: 端末IDの末尾を表示。共有拡張から送った時に同じIDなら共有が通る印
     if (NATIVE) {
-      const cap = window.Capacitor;
-      const st = [["Br", "Browser"], ["Kb", "Keyboard"], ["Pu", "PushNotifications"], ["Pr", "Preferences"], ["Ot", "OtsukaiBridge"]]
-        .map(([s, n]) => s + (cap?.isPluginAvailable?.(n) ? "1" : "0")).join(" ");
-      vEl.textContent = "ver " + ver + "  " + st;
+      deviceId().then((id) => {
+        vEl.textContent = "ver " + ver + "  id:" + (id ? id.slice(-6) : "none");
+      }).catch(() => {});
     }
   }
   state.view.forEach((v) => log.append(draw(v)));
@@ -289,21 +288,8 @@ async function takeShared() {
   } catch {}
 }
 if (!NATIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-// スマホアプリ: スクショを「共有」→ おつかいAI で、写真を受け取ってすぐAIへ送る
-if (NATIVE) {
-  try {
-    const share = window.Capacitor.registerPlugin("CapacitorShareTarget");
-    share.addListener("shareReceived", async (e) => {
-      const f = (e.files || []).find((x) => (x.mimeType || "").startsWith("image/"));
-      const text = (e.texts || []).join(" ").trim().slice(0, 500);
-      if (f) {
-        const src = f.uri.startsWith("data:") ? f.uri : window.Capacitor.convertFileSrc(f.uri);
-        const blob = await (await fetch(src)).blob();
-        if (await setPhoto(blob)) { if (text) $("#q").value = text; $("#f").requestSubmit(); }
-      } else if (text) { $("#q").value = text; }
-    });
-  } catch {}
-}
+// 共有(スクショを「共有」→ おつかいAI)は iOS の共有拡張が受け取り、
+// アプリを開かずに受け箱へ直接アップロードする。見つかったら通知が来る。
 $("#pvX").onclick = () => { photo = null; $("#pv").hidden = true; };
 
 async function ask(text, hidden, img) {
@@ -366,10 +352,8 @@ $("#newBtn").onclick = () => { state = fresh(); save(); showTab("chat"); render(
 // 端末ID: アプリでは共有の受け口(ネイティブ)と同じ保存場所を使う。Webではこのブラウザに保存
 const IS_IOS = NATIVE && window.Capacitor?.getPlatform?.() === "ios";
 async function deviceId() {
-  // iPhone: アプリと共有拡張が同じ端末IDを使えるよう、App Group を読むブリッジから取る
-  if (IS_IOS) {
-    try { const r = await window.Capacitor.registerPlugin("OtsukaiBridge").deviceId(); if (r?.id) return r.id; } catch {}
-  }
+  // iPhone: アプリ起動時に AppDelegate が端末IDを App Group と Preferences(標準)の
+  // 両方に書く。だから Preferences から読めば、共有拡張とアプリが必ず同じIDになる。
   const pref = NATIVE ? window.Capacitor.registerPlugin("Preferences") : null;
   let id = pref ? (await pref.get({ key: "otsukai.device" })).value : store.get("otsukai.device", null);
   if (!id) {

@@ -24,12 +24,36 @@ File.write(File.join(ios, "ShareExtension", "ShareViewController.swift"), sv)
 end
 FileUtils.cp(File.join(root, "ios-extra", "App.entitlements"), File.join(ios, "App", "App.entitlements"))
 
-# 本体アプリ: 端末IDブリッジ(共有拡張と同じ端末IDを読む)を足す
-FileUtils.cp(File.join(root, "ios-extra", "OtsukaiBridge.swift"), File.join(ios, "App", "OtsukaiBridge.swift"))
-app_group = project.main_group.find_subpath("App", true)
-unless app.source_build_phase.files_references.any? { |r| r.respond_to?(:path) && r.path == "OtsukaiBridge.swift" }
-  app.add_file_references([app_group.new_reference("OtsukaiBridge.swift")])
-  puts "OtsukaiBridge を追加しました"
+# 本体アプリ: 起動時に端末IDを App Group と Preferences(標準UserDefaults)の両方へ書く。
+# 共有拡張は App Group を読む。Capacitor Preferences は標準UserDefaults の
+# "CapacitorStorage.<key>" を読む。両方に同じ値を入れておけば、アプリと拡張のIDが必ず一致する。
+# 既存の AppDelegate.swift に差し込む(新規ファイルを足さないのでコンパイル漏れが起きない)。
+appdelegate = File.join(ios, "App", "AppDelegate.swift")
+src = File.read(appdelegate)
+unless src.include?("otsukai.device")
+  snippet = <<~SWIFT
+
+        // おつかい: 端末IDを App Group と Preferences(標準)で共有し、共有拡張と一致させる
+        let __og = "group.#{APP_ID}"
+        let __ogrp = UserDefaults(suiteName: __og)
+        let __ostd = UserDefaults.standard
+        let __ocap = "CapacitorStorage.otsukai.device"
+        var __oid = __ogrp?.string(forKey: "otsukai.device")
+        if (__oid ?? "").isEmpty { __oid = __ostd.string(forKey: __ocap) }
+        if (__oid ?? "").isEmpty {
+            let __oc = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+            __oid = String((0..<24).map { _ in __oc.randomElement()! })
+        }
+        __ogrp?.set(__oid, forKey: "otsukai.device")
+        __ostd.set(__oid, forKey: __ocap)
+  SWIFT
+  if src =~ /(func application\([^)]*didFinishLaunchingWithOptions[^\n]*\{)/
+    src = src.sub($1, $1 + "\n" + snippet)
+    File.write(appdelegate, src)
+    puts "AppDelegate に端末ID共有を追加しました"
+  else
+    abort "AppDelegate の didFinishLaunchingWithOptions が見つかりません"
+  end
 end
 
 # 2. 本体アプリ: App Group と URL スキーム(otsukai://)
