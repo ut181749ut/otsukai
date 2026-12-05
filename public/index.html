@@ -141,6 +141,13 @@ const $ = (s) => document.querySelector(s);
 // スマホアプリ(Capacitor)の中ではサーバーが別の場所にあるので、そのURLを使う。Webでは同じ場所
 const API = ($('meta[name="otsukai-api"]')?.content || "").replace(/\/$/, "");
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+// プラグイン取得: 環境によって Plugins[名前] か registerPlugin のどちらかなので両対応にする
+function cap(name) {
+  const C = window.Capacitor;
+  if (C?.Plugins && C.Plugins[name]) return C.Plugins[name];
+  if (typeof C?.registerPlugin === "function") { try { return C.registerPlugin(name); } catch {} }
+  return null;
+}
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -161,7 +168,7 @@ async function openStore(url) {
   // アプリでは必ずアプリ内ブラウザ(SafariをアプリにのせたView)で開く。外のSafariには飛ばさない
   if (NATIVE) {
     try {
-      await window.Capacitor.registerPlugin("Browser").open({ url, presentationStyle: "fullscreen" });
+      await cap("Browser").open({ url, presentationStyle: "fullscreen" });
       return;
     } catch (e) {}
   }
@@ -182,16 +189,19 @@ function render() {
     const ver = ($('meta[name="otsukai-build"]')?.content || "").trim();
     const vEl = el("div", "ver", "ver " + ver);
     w.append(vEl); log.append(w);
-    // 診断: プラグインの可否 + 端末ID(落ちても必ず表示する)
+    // 診断: プラグインの可否 + 呼び出し機構 + 端末ID(落ちても必ず表示する)
     if (NATIVE) {
-      const cap = window.Capacitor;
+      const C = window.Capacitor;
       const avail = ["Browser", "Keyboard", "PushNotifications", "Preferences"]
-        .map((n) => n.slice(0, 2) + (cap?.isPluginAvailable?.(n) ? "1" : "0")).join(" ");
-      const base = "ver " + ver + "  " + avail;
+        .map((n) => n.slice(0, 2) + (C?.isPluginAvailable?.(n) ? "1" : "0")).join(" ");
+      const mech = "rp" + (typeof C?.registerPlugin === "function" ? "1" : "0") + "pl" + (C?.Plugins ? "1" : "0");
+      const base = "ver " + ver + "  " + avail + " " + mech;
       vEl.textContent = base;
       (async () => {
-        try { const id = await deviceId(); vEl.textContent = base + " id:" + (id ? id.slice(-6) : "none"); }
-        catch (e) { vEl.textContent = base + " id:ERR"; }
+        try {
+          const id = await deviceId();
+          vEl.textContent = base + " id:" + (id ? id.slice(-6) : "none") + (window.__devErr ? " e:" + window.__devErr.slice(0, 40) : "");
+        } catch (e) { vEl.textContent = base + " id:ERR " + String((e && e.message) || e).slice(0, 40); }
       })();
     }
   }
@@ -357,16 +367,28 @@ $("#newBtn").onclick = () => { state = fresh(); save(); showTab("chat"); render(
 // ---- 気になったものリスト(あとで探す) ----
 // 端末ID: アプリでは共有の受け口(ネイティブ)と同じ保存場所を使う。Webではこのブラウザに保存
 const IS_IOS = NATIVE && window.Capacitor?.getPlatform?.() === "ios";
+function genId() {
+  try { const b = crypto.getRandomValues(new Uint8Array(18)); return "d" + [...b].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+  catch { return "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+}
+window.__devErr = "";
 async function deviceId() {
   // iPhone: アプリ起動時に AppDelegate が端末IDを App Group と Preferences(標準)の
   // 両方に書く。だから Preferences から読めば、共有拡張とアプリが必ず同じIDになる。
-  const pref = NATIVE ? window.Capacitor.registerPlugin("Preferences") : null;
-  let id = pref ? (await pref.get({ key: "otsukai.device" })).value : store.get("otsukai.device", null);
-  if (!id) {
-    const b = crypto.getRandomValues(new Uint8Array(18));
-    id = "d" + [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-    if (pref) await pref.set({ key: "otsukai.device", value: id }); else store.set("otsukai.device", id);
+  if (NATIVE) {
+    try {
+      const pref = cap("Preferences"); if (!pref) throw new Error("no Preferences plugin");
+      const res = await pref.get({ key: "otsukai.device" });
+      let id = res && res.value;
+      if (!id) { id = genId(); await pref.set({ key: "otsukai.device", value: id }); }
+      return id;
+    } catch (e) {
+      // Preferences が落ちた理由を記録して、localStorage で継続(最低限アプリは動く)
+      window.__devErr = String((e && e.message) || e);
+    }
   }
+  let id = store.get("otsukai.device", null);
+  if (!id) { id = genId(); store.set("otsukai.device", id); }
   return id;
 }
 
@@ -374,7 +396,7 @@ async function deviceId() {
 async function registerPush() {
   if (!IS_IOS) return;
   try {
-    const Push = window.Capacitor.registerPlugin("PushNotifications");
+    const Push = cap("PushNotifications"); if (!Push) return;
     const perm = await Push.checkPermissions();
     let status = perm.receive;
     if (status === "prompt" || status === "prompt-with-rationale") status = (await Push.requestPermissions()).receive;
