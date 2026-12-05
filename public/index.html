@@ -479,10 +479,26 @@ takeShared();
 // アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
 loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
 registerPush();
-// チャットや一覧を触ったらキーボードを閉じる(送信しなくても閉じられるように)
-["#log", "#inbox"].forEach((sel) => $(sel)?.addEventListener("touchstart", () => {
-  const a = document.activeElement; if (a && a.tagName === "TEXTAREA") a.blur();
-}, { passive: true }));
+// キーボードは、下にスワイプした時だけ閉じる(Claudeアプリと同じ)。
+// 普通のスクロールやタップでは閉じない。
+["#log", "#inbox"].forEach((sel) => {
+  const el = $(sel); if (!el) return;
+  let y0 = 0, atEdge = false, moved = 0;
+  el.addEventListener("touchstart", (e) => {
+    y0 = e.touches[0].clientY; moved = 0;
+    // 一番下にいる、または一番上にいる時だけ「閉じる用スワイプ」とみなす
+    const bottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+    const top = el.scrollTop <= 0;
+    atEdge = bottom || top;
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    moved = e.touches[0].clientY - y0;
+  }, { passive: true });
+  el.addEventListener("touchend", () => {
+    const a = document.activeElement;
+    if (atEdge && moved > 70 && a && a.tagName === "TEXTAREA") a.blur();
+  }, { passive: true });
+});
 </script>
 </body>
 </html>
