@@ -393,27 +393,35 @@ async function deviceId() {
 }
 
 // iPhone: プッシュ通知の許可をとり、APNsトークンをサーバーに登録する(見つかったら通知が届く)
+// 診断: 通知登録のどこまで進んだかサーバーに残す
+function pushPing(e, info) {
+  try { fetch(API + "/api/_ping?e=" + e + (info ? "&i=" + encodeURIComponent(String(info).slice(0, 40)) : "")).catch(() => {}); } catch {}
+}
 async function registerPush() {
-  if (!IS_IOS) return;
+  if (!IS_IOS) { pushPing("p_notios"); return; }
+  pushPing("p_start");
   try {
-    const Push = cap("PushNotifications"); if (!Push) return;
+    const Push = cap("PushNotifications"); if (!Push) { pushPing("p_noplugin"); return; }
     const perm = await Push.checkPermissions();
     let status = perm.receive;
     if (status === "prompt" || status === "prompt-with-rationale") status = (await Push.requestPermissions()).receive;
+    pushPing("p_perm", status);
     if (status !== "granted") return;
     Push.addListener("registration", async (t) => {
-      const token = t?.value; if (!token) return;
+      const token = t?.value;
+      pushPing("p_regok", token ? token.slice(0, 8) : "empty");
+      if (!token) return;
       const dev = await deviceId();
       fetch(API + "/api/inbox/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ device: dev, token }) }).catch(() => {});
     });
     // 登録に失敗したら理由をサーバーに残す(権限/プロファイルの切り分け用)
-    Push.addListener("registrationError", (e) => {
-      fetch(API + "/api/_ping?e=pusherr&d=" + (store.get("otsukai.device", "") || "").slice(-6) + "&i=" + encodeURIComponent(String(e?.error || e).slice(0, 40))).catch(() => {});
-    });
+    Push.addListener("registrationError", (e) => pushPing("p_regerr", String(e?.error || e)));
     // 通知をタップしてアプリが開いたら「気になったもの」を見せる
     Push.addListener("pushNotificationActionPerformed", () => { showTab("inbox"); loadInbox(); });
+    pushPing("p_reg");
     await Push.register();
-  } catch {}
+    pushPing("p_regcalled");
+  } catch (e) { pushPing("p_throw", String(e?.message || e)); }
 }
 let entries = [], inboxTimer = null, tab = "chat";
 function showTab(t) {
