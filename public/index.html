@@ -344,7 +344,12 @@ $("#newBtn").onclick = () => { state = fresh(); save(); showTab("chat"); render(
 
 // ---- 気になったものリスト(あとで探す) ----
 // 端末ID: アプリでは共有の受け口(ネイティブ)と同じ保存場所を使う。Webではこのブラウザに保存
+const IS_IOS = NATIVE && window.Capacitor?.getPlatform?.() === "ios";
 async function deviceId() {
+  // iPhone: アプリと共有拡張が同じ端末IDを使えるよう、App Group を読むブリッジから取る
+  if (IS_IOS) {
+    try { const r = await window.Capacitor.registerPlugin("OtsukaiBridge").deviceId(); if (r?.id) return r.id; } catch {}
+  }
   const pref = NATIVE ? window.Capacitor.registerPlugin("Preferences") : null;
   let id = pref ? (await pref.get({ key: "otsukai.device" })).value : store.get("otsukai.device", null);
   if (!id) {
@@ -353,6 +358,26 @@ async function deviceId() {
     if (pref) await pref.set({ key: "otsukai.device", value: id }); else store.set("otsukai.device", id);
   }
   return id;
+}
+
+// iPhone: プッシュ通知の許可をとり、APNsトークンをサーバーに登録する(見つかったら通知が届く)
+async function registerPush() {
+  if (!IS_IOS) return;
+  try {
+    const Push = window.Capacitor.registerPlugin("PushNotifications");
+    const perm = await Push.checkPermissions();
+    let status = perm.receive;
+    if (status === "prompt" || status === "prompt-with-rationale") status = (await Push.requestPermissions()).receive;
+    if (status !== "granted") return;
+    Push.addListener("registration", async (t) => {
+      const token = t?.value; if (!token) return;
+      const dev = await deviceId();
+      fetch(API + "/api/inbox/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ device: dev, token }) }).catch(() => {});
+    });
+    // 通知をタップしてアプリが開いたら「気になったもの」を見せる
+    Push.addListener("pushNotificationActionPerformed", () => { showTab("inbox"); loadInbox(); });
+    await Push.register();
+  } catch {}
 }
 let entries = [], inboxTimer = null, tab = "chat";
 function showTab(t) {
@@ -433,6 +458,7 @@ render();
 takeShared();
 // アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
 loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
+registerPush();
 </script>
 </body>
 </html>

@@ -6,6 +6,7 @@ require "fileutils"
 APP_ID = "io.github.ut181749ut.otsukai"
 EXT_ID = "#{APP_ID}.ShareExtension"
 URL_SCHEME = "otsukai"
+API_BASE = (ENV["OTSUKAI_API"] || "https://otsukai-ai.saifuban-app.workers.dev").sub(%r{/+$}, "")
 
 root = File.expand_path("..", __dir__)
 ios = File.join(root, "ios", "App")
@@ -15,10 +16,21 @@ app = project.targets.find { |t| t.name == "App" } or abort "App ターゲット
 
 # 1. ファイルを置く
 FileUtils.mkdir_p(File.join(ios, "ShareExtension"))
-%w[ShareViewController.swift Info.plist ShareExtension.entitlements].each do |f|
+# ShareViewController は受け箱APIのURLを埋め込んでからコピー
+sv = File.read(File.join(root, "ios-extra", "ShareExtension", "ShareViewController.swift")).gsub("__OTSUKAI_API__", API_BASE)
+File.write(File.join(ios, "ShareExtension", "ShareViewController.swift"), sv)
+%w[Info.plist ShareExtension.entitlements].each do |f|
   FileUtils.cp(File.join(root, "ios-extra", "ShareExtension", f), File.join(ios, "ShareExtension", f))
 end
 FileUtils.cp(File.join(root, "ios-extra", "App.entitlements"), File.join(ios, "App", "App.entitlements"))
+
+# 本体アプリ: 端末IDブリッジ(共有拡張と同じ端末IDを読む)を足す
+FileUtils.cp(File.join(root, "ios-extra", "OtsukaiBridge.swift"), File.join(ios, "App", "OtsukaiBridge.swift"))
+app_group = project.main_group.find_subpath("App", true)
+unless app.source_build_phase.files_references.any? { |r| r.respond_to?(:path) && r.path == "OtsukaiBridge.swift" }
+  app.add_file_references([app_group.new_reference("OtsukaiBridge.swift")])
+  puts "OtsukaiBridge を追加しました"
+end
 
 # 2. 本体アプリ: App Group と URL スキーム(otsukai://)
 app.build_configurations.each do |c|
