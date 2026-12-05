@@ -212,7 +212,14 @@ const BACKGROUND = `
 // 写真(と一言)から、見つかった商品をまとめて返す。会話ではなく1回きり
 export async function runBackground(env, { image, text }) {
   const content = [];
-  if (image) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } });
+  if (image) {
+    // 共有拡張は data URL(data:image/jpeg;base64,...)で送ってくる。
+    // Anthropic API は接頭辞なしの base64 を要求するので、ここで剥がす。
+    let media = "image/jpeg", data = image;
+    const m = /^data:([^;]+);base64,(.*)$/s.exec(image);
+    if (m) { media = m[1]; data = m[2]; }
+    content.push({ type: "image", source: { type: "base64", media_type: media, data } });
+  }
   content.push({ type: "text", text: (text ? text + "\n" : "") + "このスクショの気になる物を探して" });
   const messages = [{ role: "user", content }];
   const ctx = { env, history: messages, events: [], found: new Map(), lastSearch: null, shown: false, amazonLink: null };

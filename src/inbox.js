@@ -136,7 +136,7 @@ export class InboxDO {
       const done = { ...e, ...r, status: r.status, finished: Date.now() };
       await this.ctx.storage.put("e:" + e.id, done);
       const dev0 = (await this.ctx.storage.get("dev")) || "";
-      logEvent(this.env, { op: "search", dev: dev0.slice(-6), status: r.status, n: (r.items || []).length });
+      logEvent(this.env, { op: "search", dev: dev0.slice(-6), status: r.status, n: (r.items || []).length, err: r.status === "error" ? String(r.error || "").slice(0, 60) : undefined });
       // 探し終わった写真は消す(サムネイルだけ残す)。失敗したときはやり直せるよう残す
       if (r.status !== "error") await this.ctx.storage.delete("img:" + e.id);
       // 見つかった/見つからなかったらプッシュで知らせる(動画を見たままでも気づける)

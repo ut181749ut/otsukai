@@ -406,6 +406,10 @@ async function registerPush() {
       const dev = await deviceId();
       fetch(API + "/api/inbox/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ device: dev, token }) }).catch(() => {});
     });
+    // 登録に失敗したら理由をサーバーに残す(権限/プロファイルの切り分け用)
+    Push.addListener("registrationError", (e) => {
+      fetch(API + "/api/_ping?e=pusherr&d=" + (store.get("otsukai.device", "") || "").slice(-6) + "&i=" + encodeURIComponent(String(e?.error || e).slice(0, 40))).catch(() => {});
+    });
     // 通知をタップしてアプリが開いたら「気になったもの」を見せる
     Push.addListener("pushNotificationActionPerformed", () => { showTab("inbox"); loadInbox(); });
     await Push.register();

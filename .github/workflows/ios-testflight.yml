@@ -69,6 +69,29 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive | tail -40
 
+      - name: 診断 App IDの権限(App Group/Push)を確認
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          node -e '
+          const fs=require("fs"),crypto=require("crypto");
+          const key=fs.readFileSync(process.env.HOME+"/private_keys/AuthKey.p8","utf8");
+          const now=Math.floor(Date.now()/1000);
+          const b64=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+          const h=b64({alg:"ES256",kid:process.env.ASC_KEY_ID,typ:"JWT"});
+          const p=b64({iss:process.env.ASC_ISSUER_ID,iat:now,exp:now+600,aud:"appstoreconnect-v1"});
+          const sig=crypto.sign("SHA256",Buffer.from(h+"."+p),{key,dsaEncoding:"ieee-p1363"}).toString("base64url");
+          const jwt=h+"."+p+"."+sig;
+          (async()=>{
+            const u="https://api.appstoreconnect.apple.com/v1/bundleIds?filter[identifier]=io.github.ut181749ut.otsukai&include=bundleIdCapabilities&limit=200";
+            const r=await fetch(u,{headers:{authorization:"Bearer "+jwt}});
+            const d=await r.json();
+            const caps=(d.included||[]).map(x=>x.attributes&&x.attributes.capabilityType).filter(Boolean);
+            console.log("BUNDLE CAPS:", JSON.stringify(caps));
+          })().catch(e=>console.log("CAP CHECK FAILED:",String(e)));
+          '
+
       - name: TestFlight に上げる
         run: |
           set -o pipefail
