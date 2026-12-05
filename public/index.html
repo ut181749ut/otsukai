@@ -182,7 +182,13 @@ function render() {
     const ver = ($('meta[name="otsukai-build"]')?.content || "").trim();
     const vEl = el("div", "ver", "ver " + ver);
     w.append(vEl); log.append(w);
-    if (NATIVE) deviceId().then((id) => { vEl.textContent = "ver " + ver + " / " + id; });
+    // 診断: どのプラグインが使えるか(1=OK, 0=NG)。原因切り分け用
+    if (NATIVE) {
+      const cap = window.Capacitor;
+      const st = [["Br", "Browser"], ["Kb", "Keyboard"], ["Pu", "PushNotifications"], ["Pr", "Preferences"], ["Ot", "OtsukaiBridge"]]
+        .map(([s, n]) => s + (cap?.isPluginAvailable?.(n) ? "1" : "0")).join(" ");
+      vEl.textContent = "ver " + ver + "  " + st;
+    }
   }
   state.view.forEach((v) => log.append(draw(v)));
   $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout" || v.kind === "store_link");

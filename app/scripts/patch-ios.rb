@@ -36,6 +36,8 @@ end
 app.build_configurations.each do |c|
   c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
   c.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = APP_ID
+  # Capacitor のプラグインが実行時に登録されるように(クラスが削られないようにする)
+  c.build_settings["OTHER_LDFLAGS"] = ["$(inherited)", "-ObjC"]
 end
 plist_path = File.join(ios, "App", "Info.plist")
 plist = Xcodeproj::Plist.read_from_path(plist_path)
