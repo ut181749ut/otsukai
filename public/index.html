@@ -2,9 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>おつかいAI — 言うだけ・撮るだけで買い物</title>
 <meta name="otsukai-api" content="">
+<meta name="otsukai-build" content="">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/icon-192.png">
@@ -17,7 +18,9 @@
   body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; padding-bottom:96px; }
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
-  header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 14px; background:var(--paper); position:sticky; top:0; z-index:2; }
+  /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
+  header { display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) 20px 14px; background:var(--paper); position:sticky; top:0; z-index:2; gap:10px; }
+  header h1 { white-space:nowrap; }
   header h1 { font-size:22px; font-weight:900; letter-spacing:-.02em; margin:0; }
   header div { display:flex; gap:16px; }
   header button { background:none; border:0; padding:4px 0; cursor:pointer; font-size:14px; font-weight:600; color:var(--sub); border-bottom:2px solid transparent; }
@@ -66,6 +69,7 @@
 
   .welcome { text-align:center; color:var(--sub); padding:30px 10px; line-height:1.8; }
   .welcome .chips { margin-top:10px; justify-content:center; }
+  .welcome .ver { margin-top:18px; font-size:10px; color:var(--line); }
   .welcome .chips button { border:0; background:var(--soft); border-radius:999px; padding:7px 14px; font-weight:400; color:#333; }
   .welcome .chips button:active { background:var(--line); color:var(--ink); }
 
@@ -168,7 +172,10 @@ function render() {
     ["2000円以内でコーヒー豆を買って", "トイレットペーパーの安いやつ", "1000円くらいのプレゼント用ハンドクリーム"].forEach((t) => {
       const b = el("button", null, t); b.type = "button"; b.onclick = () => { $("#q").value = t; $("#q").focus(); }; c.append(b);
     });
-    w.append(c); log.append(w);
+    w.append(c);
+    const ver = ($('meta[name="otsukai-build"]')?.content || "").trim();
+    if (ver) { const v = el("div", "ver", "ver " + ver); w.append(v); }
+    log.append(w);
   }
   state.view.forEach((v) => log.append(draw(v)));
   $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout" || v.kind === "store_link");

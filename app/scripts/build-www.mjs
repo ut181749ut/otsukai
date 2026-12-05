@@ -10,10 +10,10 @@ if (!/^https:\/\/[^/]+$/.test(api)) {
 rmSync("www", { recursive: true, force: true });
 cpSync("../public", "www", { recursive: true });
 rmSync("www/sw.js", { force: true }); // アプリでは共有をネイティブで受けるので不要
-const html = readFileSync("www/index.html", "utf8").replace(
-  '<meta name="otsukai-api" content="">',
-  `<meta name="otsukai-api" content="${api}">`,
-);
+const build = (process.env.GITHUB_RUN_NUMBER ? "b" + process.env.GITHUB_RUN_NUMBER + " " : "") + new Date().toISOString().slice(0, 16).replace("T", " ");
+const html = readFileSync("www/index.html", "utf8")
+  .replace('<meta name="otsukai-api" content="">', `<meta name="otsukai-api" content="${api}">`)
+  .replace('<meta name="otsukai-build" content="">', `<meta name="otsukai-build" content="${build}">`);
 if (!html.includes(api)) { console.error("index.html に API の埋め込み場所が見つかりません"); process.exit(1); }
 writeFileSync("www/index.html", html);
 console.log("www/ を作りました(API: " + api + ")");
