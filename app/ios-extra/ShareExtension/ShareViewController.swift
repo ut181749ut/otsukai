@@ -87,8 +87,11 @@ class ShareViewController: UIViewController {
         } catch { return false }
     }
 
-    // アプリと共通の端末ID(App Group)。無ければ作る。アプリ側は AppDelegate で同じ App Group の値を使う
+    // アプリと共通の端末ID。identifierForVendor は同じ開発元のアプリと拡張で同じ値になる。
+    // これでアプリ本体と必ず一致する(App Group の設定に依存しない)。
     private func deviceId() -> String {
+        if let v = UIDevice.current.identifierForVendor?.uuidString, !v.isEmpty { return v }
+        // 取れない時だけ App Group のフォールバック
         let d = UserDefaults(suiteName: APP_GROUP_ID)
         if let id = d?.string(forKey: "otsukai.device"), !id.isEmpty { return id }
         let chars = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")

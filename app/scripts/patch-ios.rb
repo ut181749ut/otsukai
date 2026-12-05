@@ -33,19 +33,19 @@ src = File.read(appdelegate)
 unless src.include?("otsukai.device")
   snippet = <<~SWIFT
 
-        // おつかい: 端末IDを App Group と Preferences(標準)で共有し、共有拡張と一致させる
-        let __og = "group.#{APP_ID}"
-        let __ogrp = UserDefaults(suiteName: __og)
+        // おつかい: 端末IDは identifierForVendor を使う。これは同じ開発元のアプリと
+        // その共有拡張で必ず同じ値になるので、App Group が無くても一致する。
+        // JS は Preferences("otsukai.device")=標準の "CapacitorStorage.otsukai.device" を読む。
         let __ostd = UserDefaults.standard
         let __ocap = "CapacitorStorage.otsukai.device"
-        var __oid = __ogrp?.string(forKey: "otsukai.device")
-        if (__oid ?? "").isEmpty { __oid = __ostd.string(forKey: __ocap) }
-        if (__oid ?? "").isEmpty {
+        var __oid = UIDevice.current.identifierForVendor?.uuidString ?? ""
+        if __oid.isEmpty { __oid = __ostd.string(forKey: __ocap) ?? "" }
+        if __oid.isEmpty {
             let __oc = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
             __oid = String((0..<24).map { _ in __oc.randomElement()! })
         }
-        __ogrp?.set(__oid, forKey: "otsukai.device")
         __ostd.set(__oid, forKey: __ocap)
+        UserDefaults(suiteName: "group.#{APP_ID}")?.set(__oid, forKey: "otsukai.device")
   SWIFT
   if src =~ /(func application\([^)]*didFinishLaunchingWithOptions[^\n]*\{)/
     src = src.sub($1, $1 + "\n" + snippet)
