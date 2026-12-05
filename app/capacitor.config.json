@@ -7,7 +7,7 @@
   },
   "plugins": {
     "Keyboard": {
-      "resize": "native"
+      "resize": "none"
     }
   }
 }

@@ -17,7 +17,8 @@
   [hidden] { display:none !important; }
   html { height:100%; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   /* お店のページから戻ったときに文字や画面が拡大されたままにならないように、ズームと文字の自動拡大を止める */
-  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; }
+  :root { --kb: 0px; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; box-sizing:border-box; padding-bottom:var(--kb); transition:padding-bottom .25s ease-out; }
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
@@ -503,6 +504,18 @@ takeShared();
 // アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
 loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
 registerPush();
+// キーボードを本体に完全同期して滑らかに追従させる(Claudeアプリと同じ動き)。
+// resize:none で WebView は動かさず、キーボードの高さ分だけ body 下に余白を入れて
+// キーボードのアニメ開始(keyboardWillShow)と同時に CSS を並行アニメさせる。
+if (NATIVE) {
+  const Kb = cap("Keyboard");
+  const setKb = (h) => {
+    document.documentElement.style.setProperty("--kb", (h || 0) + "px");
+    requestAnimationFrame(() => { const l = $("#log"); if (l && !l.hidden) l.scrollTop = l.scrollHeight; });
+  };
+  Kb?.addListener?.("keyboardWillShow", (info) => setKb(info?.keyboardHeight || 0));
+  Kb?.addListener?.("keyboardWillHide", () => setKb(0));
+}
 // キーボードは、下にスワイプした時だけ閉じる(Claudeアプリと同じ)。
 // 普通のスクロールやタップでは閉じない。
 ["#log", "#inbox"].forEach((sel) => {
