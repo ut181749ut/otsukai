@@ -56,6 +56,29 @@ unless src.include?("otsukai.device")
   end
 end
 
+# 本体アプリ: APNs トークンを Capacitor のプッシュプラグインへ転送するメソッドを足す。
+# これが無いと register() しても registration イベントが発火しない(トークンがプラグインに届かない)。
+src = File.read(appdelegate)
+unless src.include?("didRegisterForRemoteNotificationsWithDeviceToken")
+  methods = <<~SWIFT
+
+      func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+          NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+      }
+
+      func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+          NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+      }
+  SWIFT
+  if src =~ /(var window: UIWindow\?\n)/
+    src = src.sub($1, $1 + methods)
+    File.write(appdelegate, src)
+    puts "AppDelegate に APNs トークン転送を追加しました"
+  else
+    abort "AppDelegate の window プロパティが見つかりません"
+  end
+end
+
 # 2. 本体アプリ: App Group と URL スキーム(otsukai://)
 app.build_configurations.each do |c|
   c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
