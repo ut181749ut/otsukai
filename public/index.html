@@ -473,6 +473,10 @@ takeShared();
 // アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
 loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
 registerPush();
+// チャットや一覧を触ったらキーボードを閉じる(送信しなくても閉じられるように)
+["#log", "#inbox"].forEach((sel) => $(sel)?.addEventListener("touchstart", () => {
+  const a = document.activeElement; if (a && a.tagName === "TEXTAREA") a.blur();
+}, { passive: true }));
 </script>
 </body>
 </html>
