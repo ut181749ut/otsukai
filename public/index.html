@@ -33,7 +33,9 @@
   #log { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 28px; display:flex; flex-direction:column; gap:20px; }
   .msg { line-height:1.85; white-space:pre-wrap; word-break:break-word; font-size:15px; }
   .user { align-self:flex-end; max-width:82%; background:var(--ink); color:#fff; padding:12px 16px; border-radius:18px 18px 4px 18px; }
-  .ai { align-self:flex-start; max-width:88%; background:var(--soft); padding:12px 16px; border-radius:18px 18px 18px 4px; }
+  .ai { align-self:stretch; max-width:100%; }
+  @keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: no-preference) { .in { animation:rise .3s ease-out both; } }
   .photo { align-self:flex-end; max-width:150px; border-radius:10px; }
 
   .pwrap { display:flex; flex-direction:column; gap:12px; }
@@ -206,7 +208,10 @@ function render() {
       })();
     }
   }
-  state.view.forEach((v) => log.append(draw(v)));
+  // 新しく増えたビューだけ、ふわっと出す(再描画で全部が再アニメしないように)
+  const prevShown = state.shown || 0;
+  state.view.forEach((v, i) => { const node = draw(v); if (i >= prevShown && node.classList) node.classList.add("in"); log.append(node); });
+  state.shown = state.view.length;
   $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout" || v.kind === "store_link");
   // 画像が読み込まれて高さが変わっても、いちばん下(絞り込みボタン)が入力欄に隠れないようにする
   const toBottom = () => { log.scrollTop = log.scrollHeight; };
