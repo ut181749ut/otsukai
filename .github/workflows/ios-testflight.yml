@@ -40,6 +40,16 @@ jobs:
         working-directory: app
         run: npm run ios:add
 
+      - name: 診断 リンクされるプラグインとAppDelegateを確認
+        working-directory: app/ios/App
+        run: |
+          echo "===== CapApp-SPM/Package.swift ====="
+          cat CapApp-SPM/Package.swift 2>/dev/null || echo "(no SPM package)"
+          echo "===== AppDelegate.swift ====="
+          cat App/AppDelegate.swift 2>/dev/null || true
+          echo "===== OTHER_LDFLAGS ====="
+          grep -n "OTHER_LDFLAGS" App.xcodeproj/project.pbxproj || true
+
       - name: APIキーを置く
         env:
           P8: ${{ secrets.ASC_KEY_P8 }}

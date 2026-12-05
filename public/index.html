@@ -182,11 +182,17 @@ function render() {
     const ver = ($('meta[name="otsukai-build"]')?.content || "").trim();
     const vEl = el("div", "ver", "ver " + ver);
     w.append(vEl); log.append(w);
-    // 診断: 端末IDの末尾を表示。共有拡張から送った時に同じIDなら共有が通る印
+    // 診断: プラグインの可否 + 端末ID(落ちても必ず表示する)
     if (NATIVE) {
-      deviceId().then((id) => {
-        vEl.textContent = "ver " + ver + "  id:" + (id ? id.slice(-6) : "none");
-      }).catch(() => {});
+      const cap = window.Capacitor;
+      const avail = ["Browser", "Keyboard", "PushNotifications", "Preferences"]
+        .map((n) => n.slice(0, 2) + (cap?.isPluginAvailable?.(n) ? "1" : "0")).join(" ");
+      const base = "ver " + ver + "  " + avail;
+      vEl.textContent = base;
+      (async () => {
+        try { const id = await deviceId(); vEl.textContent = base + " id:" + (id ? id.slice(-6) : "none"); }
+        catch (e) { vEl.textContent = base + " id:ERR"; }
+      })();
     }
   }
   state.view.forEach((v) => log.append(draw(v)));

@@ -28,7 +28,16 @@ class ShareViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        ping("open")   // 起動した合図をサーバーへ(起動すらしてないのか切り分ける)
         Task { await handleShare() }
+    }
+
+    // サーバーに「ここまで来た」と知らせるだけの軽い合図(待たない)
+    private func ping(_ e: String, _ info: String = "") {
+        var s = API_BASE + "/api/_ping?e=" + e + "&d=" + String(deviceId().suffix(6))
+        if !info.isEmpty, let enc = info.addingPercentEncoding(withAllowedCharacters: .alphanumerics) { s += "&i=" + enc }
+        guard let u = URL(string: s) else { return }
+        URLSession.shared.dataTask(with: u).resume()
     }
 
     private func handleShare() async {
@@ -49,7 +58,9 @@ class ShareViewController: UIViewController {
             }
         }
 
+        ping("got", imageDataURL != nil ? "img" : (text.isEmpty ? "none" : "text"))
         let ok = await upload(image: imageDataURL, text: text)
+        ping(ok ? "upok" : "upng")
         await MainActor.run {
             self.label.text = ok ? "送りました。\n見つかったら通知します。" : "送れませんでした。\nアプリから試してください。"
             DispatchQueue.main.asyncAfter(deadline: .now() + (ok ? 1.1 : 1.8)) {
