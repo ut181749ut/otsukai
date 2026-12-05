@@ -12,6 +12,28 @@ export const validDevice = (d) => typeof d === "string" && /^[A-Za-z0-9_-]{16,64
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 
+// --- 診断ログ(原因切り分け用) ---------------------------------------------
+// 全端末のイベントを固定名 "__log__" の DO に少しだけ貯める。GET /api/_debug?k=KEY で読む。
+// 入れるのは「いつ・何が起きたか・端末IDの末尾6文字」だけ。トークンや画像や本文は入れない。
+export const DEBUG_KEY = "ot7x92dbg5";
+export async function logEvent(env, ev) {
+  if (!env.INBOX) return;
+  try {
+    const stub = env.INBOX.get(env.INBOX.idFromName("__log__"));
+    await stub.fetch(new Request("https://inbox/_logpush", {
+      method: "POST",
+      body: JSON.stringify({ t: new Date().toISOString().slice(5, 19).replace("T", " "), ...ev }),
+    }));
+  } catch {}
+}
+export async function debugDump(env) {
+  if (!env.INBOX) return [];
+  try {
+    const stub = env.INBOX.get(env.INBOX.idFromName("__log__"));
+    return await (await stub.fetch(new Request("https://inbox/_logdump"))).json();
+  } catch { return []; }
+}
+
 // /api/inbox/* を、その端末の Durable Object に回す
 export async function inboxRoute(req, env, url) {
   if (!env.INBOX) return json({ error: "not_configured" }, 501);
@@ -24,6 +46,10 @@ export async function inboxRoute(req, env, url) {
   if (!validDevice(device)) return json({ error: "bad_device" }, 400);
   const stub = env.INBOX.get(env.INBOX.idFromName(device));
   const sub = url.pathname.replace(/^\/api\/inbox\/?/, "") || "list";
+  // 到達ログ(どの操作がどの端末から来たか)
+  if (sub === "add" || sub === "token") {
+    logEvent(env, { op: sub, dev: device.slice(-6), has_img: sub === "add" ? !!body?.image : undefined });
+  }
   return stub.fetch(new Request("https://inbox/" + sub + url.search, { method: req.method, body: body ? JSON.stringify(body) : undefined }));
 }
 
@@ -34,6 +60,16 @@ export class InboxDO {
     const url = new URL(req.url);
     const op = url.pathname.slice(1);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : null;
+    // 診断ログ用DO(固定名 __log__)
+    if (op === "_logpush") {
+      const log = (await this.ctx.storage.get("log")) || [];
+      log.push(body); if (log.length > 80) log.splice(0, log.length - 80);
+      await this.ctx.storage.put("log", log);
+      return json({ ok: true });
+    }
+    if (op === "_logdump") return json((await this.ctx.storage.get("log")) || []);
+    // この端末の端末IDを覚えておく(通知ログで末尾を出すため)
+    if (body?.device) await this.ctx.storage.put("dev", body.device);
     if (op === "add" && body) return this.add(body);
     // プッシュ通知の送り先(APNsトークン)を覚える。アプリが起動時に送ってくる
     if (op === "token" && body) {
@@ -99,6 +135,8 @@ export class InboxDO {
       catch (err) { r = { status: "error", error: String(err?.message || err) }; }
       const done = { ...e, ...r, status: r.status, finished: Date.now() };
       await this.ctx.storage.put("e:" + e.id, done);
+      const dev0 = (await this.ctx.storage.get("dev")) || "";
+      logEvent(this.env, { op: "search", dev: dev0.slice(-6), status: r.status, n: (r.items || []).length });
       // 探し終わった写真は消す(サムネイルだけ残す)。失敗したときはやり直せるよう残す
       if (r.status !== "error") await this.ctx.storage.delete("img:" + e.id);
       // 見つかった/見つからなかったらプッシュで知らせる(動画を見たままでも気づける)
@@ -109,13 +147,15 @@ export class InboxDO {
   // 1件の結果をプッシュ通知する。トークンが無効(410)なら消す
   async notify(e) {
     const token = await this.ctx.storage.get("apns");
-    if (!token) return;
+    const dev0 = ((await this.ctx.storage.get("dev")) || "").slice(-6);
+    if (!token) { logEvent(this.env, { op: "push", dev: dev0, status: e.status, sent: false, why: "no_token" }); return; }
     const top = (e.items && e.items[0]) || null;
     const title = e.status === "found" ? "見つかりました" : "見つかりませんでした";
     const body = e.status === "found"
       ? (e.identified || top?.name || "商品") + (top?.price ? " ¥" + Number(top.price).toLocaleString("ja-JP") : "")
       : (e.text || "共有したもの") + " は見つかりませんでした。タップして相談できます";
-    const r = await sendPush(this.env, token, { title, body, data: { entryId: e.id } }).catch(() => ({ error: "throw" }));
+    const r = await sendPush(this.env, token, { title, body, data: { entryId: e.id } }).catch((err) => ({ error: String(err?.message || err) }));
+    logEvent(this.env, { op: "push", dev: dev0, status: e.status, sent: !r?.error, result: r?.error || "ok" });
     if (r?.error === "apns_410") await this.ctx.storage.delete("apns");
   }
 }

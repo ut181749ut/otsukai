@@ -3,7 +3,7 @@
 
 import { amazonReady, amazonSearch, amazonItem, amazonSearchLink } from "./amazon.js";
 import { yahooReady, yahooSearch, yahooItem } from "./yahoo.js";
-import { inboxRoute } from "./inbox.js";
+import { inboxRoute, debugDump, DEBUG_KEY } from "./inbox.js";
 export { InboxDO } from "./inbox.js";
 
 const RAKUTEN_SEARCH = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601";
@@ -125,6 +125,10 @@ export default {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/") && req.method === "OPTIONS") return cors(req, new Response(null, { status: 204 }));
     if (url.pathname === "/api/chat" && req.method === "POST") return cors(req, await chat(req, env));
+    if (url.pathname === "/api/_debug") {
+      if (url.searchParams.get("k") !== DEBUG_KEY) return json({ error: "nope" }, 403);
+      return json({ events: await debugDump(env) });
+    }
     if (url.pathname.startsWith("/api/inbox")) {
       if (url.pathname.endsWith("/add") && (await overLimit(req, env))) return cors(req, json({ error: "rate_limited", message: "少し使いすぎです。1分ほど待ってください。" }, 429));
       return cors(req, await inboxRoute(req, env, url));
