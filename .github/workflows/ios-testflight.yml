@@ -90,29 +90,48 @@ jobs:
           })().catch(e=>console.log("CAP STEP FAILED:",String(e)));
           '
 
-      # プッシュ権限を付けた「後」に配布署名付きでアーカイブする。
-      # こうすると自動署名が aps-environment 入りのプロファイルを生成し、エンタイトルメントが埋め込まれる。
-      - name: 組み立てる(アーカイブ・配布署名)
+      # アーカイブは署名なしで作る(開発用プロファイルもデバイス登録もいらない)。署名は export で行う。
+      - name: 組み立てる(アーカイブ・署名なし)
         working-directory: app/ios/App
         run: |
           set -o pipefail
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey.p8 \
-            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
-            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
-            DEVELOPMENT_TEAM=${{ secrets.APPLE_TEAM_ID }} \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive | tail -40
 
-      - name: 診断 署名済みアプリのentitlements確認(aps-environment)
+      # 既存のプロファイルを消して、export の -allowProvisioningUpdates に push 権限入りの
+      # プロファイルを新しく作り直させる(古いキャッシュされたプロファイルが push 無しだった)。
+      - name: 古いプロファイルを削除(push入りで作り直させる)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          APP=$(ls -d $RUNNER_TEMP/App.xcarchive/Products/Applications/*.app | head -1)
-          echo "APP=$APP"
-          echo "===== app entitlements ====="
-          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -A1 -i "aps-environment\|application-groups\|otsukai" || echo "(aps-environment NOT found)"
+          node -e '
+          const fs=require("fs"),crypto=require("crypto");
+          const key=fs.readFileSync(process.env.HOME+"/private_keys/AuthKey.p8","utf8");
+          const b64=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+          function jwt(){const now=Math.floor(Date.now()/1000);
+            const h=b64({alg:"ES256",kid:process.env.ASC_KEY_ID,typ:"JWT"});
+            const p=b64({iss:process.env.ASC_ISSUER_ID,iat:now,exp:now+600,aud:"appstoreconnect-v1"});
+            const s=crypto.sign("SHA256",Buffer.from(h+"."+p),{key,dsaEncoding:"ieee-p1363"}).toString("base64url");
+            return h+"."+p+"."+s;}
+          async function api(path,opt){const r=await fetch("https://api.appstoreconnect.apple.com"+path,
+            {...opt,headers:{authorization:"Bearer "+jwt(),"content-type":"application/json",...(opt&&opt.headers)}});
+            const t=await r.text(); let d; try{d=JSON.parse(t)}catch{d=t} return {status:r.status,d};}
+          (async()=>{
+            for(const bid of ["io.github.ut181749ut.otsukai","io.github.ut181749ut.otsukai.ShareExtension"]){
+              const g=await api("/v1/bundleIds?filter[identifier]="+bid+"&include=profiles&limit=200");
+              const profs=(g.d.included||[]).filter(x=>x.type==="profiles");
+              for(const pr of profs){
+                const del=await api("/v1/profiles/"+pr.id,{method:"DELETE"});
+                console.log("delete profile",pr.attributes&&pr.attributes.name,"->",del.status);
+              }
+              if(!profs.length) console.log(bid,"no existing profiles");
+            }
+          })().catch(e=>console.log("PROFILE DELETE FAILED:",String(e)));
+          '
 
       - name: TestFlight に上げる
         run: |
