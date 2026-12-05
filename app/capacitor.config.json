@@ -8,6 +8,9 @@
   "plugins": {
     "CapacitorShareTarget": {
       "appGroupId": "group.io.github.ut181749ut.otsukai"
+    },
+    "Keyboard": {
+      "resize": "native"
     }
   }
 }

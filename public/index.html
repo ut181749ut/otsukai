@@ -15,11 +15,12 @@
   :root { --paper:#fff; --ink:#000; --sub:#767676; --line:#e6e6e6; --soft:#f3f3f3; --tag:#ffe14d; --red:#e60012; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; padding-bottom:96px; }
+  html { height:100%; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; }
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
-  header { display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) 20px 14px; background:var(--paper); position:sticky; top:0; z-index:2; gap:10px; }
+  header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) 20px 14px; background:var(--paper); gap:10px; }
   header h1 { white-space:nowrap; }
   header h1 { font-size:22px; font-weight:900; letter-spacing:-.02em; margin:0; }
   header div { display:flex; gap:16px; }
@@ -27,7 +28,7 @@
   #tabInbox.on { color:var(--ink); border-bottom-color:var(--ink); }
   #inboxBadge { margin-left:4px; background:var(--red); color:#fff; border-radius:999px; padding:0 6px; font-size:11px; }
 
-  #log { max-width:640px; margin:0 auto; padding:16px 20px 28px; display:flex; flex-direction:column; gap:20px; }
+  #log { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 28px; display:flex; flex-direction:column; gap:20px; }
   .msg { line-height:1.85; white-space:pre-wrap; word-break:break-word; font-size:15px; }
   .user { align-self:flex-end; max-width:82%; background:var(--ink); color:#fff; padding:12px 16px; border-radius:18px 18px 4px 18px; }
   .ai { align-self:flex-start; max-width:88%; background:var(--soft); padding:12px 16px; border-radius:18px 18px 18px 4px; }
@@ -73,7 +74,7 @@
   .welcome .chips button { border:0; background:var(--soft); border-radius:999px; padding:7px 14px; font-weight:400; color:#333; }
   .welcome .chips button:active { background:var(--line); color:var(--ink); }
 
-  #inbox { max-width:640px; margin:0 auto; padding:8px 16px 40px; }
+  #inbox { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 40px; }
   .ibar { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
   .iadd { flex:0 0 auto; border:1.5px solid var(--ink); border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; }
   .ent { border-bottom:1px solid var(--line); padding:16px 0; display:flex; gap:12px; }
@@ -91,7 +92,7 @@
   .acts { display:flex; gap:14px; margin-top:8px; flex-wrap:wrap; }
   .acts button { border:0; background:none; padding:0; font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 
-  form#f { position:fixed; bottom:0; left:0; right:0; background:var(--paper); border-top:1px solid var(--line); padding:14px 16px calc(14px + env(safe-area-inset-bottom)); display:flex; gap:10px; justify-content:center; align-items:center; }
+  form#f { flex:0 0 auto; background:var(--paper); border-top:1px solid var(--line); padding:14px 16px calc(14px + env(safe-area-inset-bottom)); display:flex; gap:10px; justify-content:center; align-items:center; }
   form#f textarea { flex:1; max-width:560px; resize:none; border:0; background:var(--soft); border-radius:10px; padding:12px; font:inherit; font-size:15px; height:46px; }
   form#f textarea:focus { outline:1.5px solid var(--ink); }
   #send { background:var(--ink); color:#fff; border:0; border-radius:10px; height:46px; padding:0 16px; font-weight:700; cursor:pointer; }
@@ -174,13 +175,14 @@ function render() {
     });
     w.append(c);
     const ver = ($('meta[name="otsukai-build"]')?.content || "").trim();
-    if (ver) { const v = el("div", "ver", "ver " + ver); w.append(v); }
-    log.append(w);
+    const vEl = el("div", "ver", "ver " + ver);
+    w.append(vEl); log.append(w);
+    if (NATIVE) deviceId().then((id) => { vEl.textContent = "ver " + ver + " / " + id; });
   }
   state.view.forEach((v) => log.append(draw(v)));
   $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout" || v.kind === "store_link");
   // 画像が読み込まれて高さが変わっても、いちばん下(絞り込みボタン)が入力欄に隠れないようにする
-  const toBottom = () => window.scrollTo(0, document.body.scrollHeight);
+  const toBottom = () => { log.scrollTop = log.scrollHeight; };
   toBottom(); requestAnimationFrame(toBottom);
   log.querySelectorAll("img").forEach((im) => { if (!im.complete) im.addEventListener("load", toBottom, { once: true }); });
 }
