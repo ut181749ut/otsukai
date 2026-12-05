@@ -43,12 +43,14 @@ class ShareViewController: UIViewController {
     private func handleShare() async {
         var text = ""
         var imageDataURL: String?
+        var thumbDataURL: String?
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
 
         for p in providers {
             if imageDataURL == nil, p.hasItemConformingToTypeIdentifier(UTType.image.identifier),
                let image = await loadImage(p) {
                 imageDataURL = jpegDataURL(image, maxSide: 1280)
+                thumbDataURL = jpegDataURL(image, maxSide: 200)   // 一覧用の小さいサムネ
             } else if p.hasItemConformingToTypeIdentifier(UTType.url.identifier),
                       let url = try? await p.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
                 text = url.absoluteString
@@ -59,7 +61,7 @@ class ShareViewController: UIViewController {
         }
 
         ping("got", imageDataURL != nil ? "img" : (text.isEmpty ? "none" : "text"))
-        let ok = await upload(image: imageDataURL, text: text)
+        let ok = await upload(image: imageDataURL, thumb: thumbDataURL, text: text)
         ping(ok ? "upok" : "upng")
         await MainActor.run {
             self.label.text = ok ? "送りました。\n見つかったら通知します。" : "送れませんでした。\nアプリから試してください。"
@@ -70,11 +72,12 @@ class ShareViewController: UIViewController {
     }
 
     // 受け箱に直接アップロード(アプリは開かない)
-    private func upload(image: String?, text: String) async -> Bool {
+    private func upload(image: String?, thumb: String?, text: String) async -> Bool {
         guard image != nil || !text.isEmpty else { return false }
         guard let url = URL(string: API_BASE + "/api/inbox/add") else { return false }
         var body: [String: Any] = ["device": deviceId(), "text": String(text.prefix(300))]
         if let image = image { body["image"] = image }
+        if let thumb = thumb { body["thumb"] = thumb }
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return false }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"

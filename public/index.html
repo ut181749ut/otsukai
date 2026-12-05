@@ -17,8 +17,7 @@
   [hidden] { display:none !important; }
   html { height:100%; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   /* お店のページから戻ったときに文字や画面が拡大されたままにならないように、ズームと文字の自動拡大を止める */
-  :root { --kb: 0px; }
-  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; box-sizing:border-box; padding-bottom:var(--kb); transition:padding-bottom .25s ease-out; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; }
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
@@ -29,6 +28,16 @@
   header button { background:none; border:0; padding:4px 0; cursor:pointer; font-size:14px; font-weight:600; color:var(--sub); border-bottom:2px solid transparent; }
   #tabInbox.on { color:var(--ink); border-bottom-color:var(--ink); }
   #inboxBadge { margin-left:4px; background:var(--red); color:#fff; border-radius:999px; padding:0 6px; font-size:11px; }
+  #menuBtn { background:none; border:0; padding:4px; cursor:pointer; color:var(--ink); position:relative; display:flex; }
+  #menuBtn svg { width:26px; height:26px; }
+  #menuBadge { position:absolute; top:2px; right:2px; width:8px; height:8px; background:var(--red); border-radius:999px; }
+  #menuMask { position:fixed; inset:0; z-index:40; }
+  #menu { position:fixed; top:calc(50px + env(safe-area-inset-top)); left:14px; z-index:50; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); padding:6px; display:flex; flex-direction:column; min-width:210px; }
+  #menu button { display:flex; align-items:center; gap:10px; background:none; border:0; padding:13px 14px; font-size:15px; font-weight:600; color:var(--ink); border-radius:10px; cursor:pointer; text-align:left; }
+  #menu button:active { background:var(--soft); }
+  #menu .ic svg { width:20px; height:20px; }
+  #menu #inboxBadge { margin-left:auto; }
+  #history { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 40px; }
 
   #log { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 28px; display:flex; flex-direction:column; gap:20px; }
   .msg { line-height:1.85; white-space:pre-wrap; word-break:break-word; font-size:15px; }
@@ -98,6 +107,9 @@
 
   form#f { flex:0 0 auto; background:var(--paper); border-top:1px solid var(--line); padding:14px 16px calc(14px + env(safe-area-inset-bottom)); display:flex; gap:10px; justify-content:center; align-items:center; }
   form#f textarea { flex:1; max-width:560px; resize:none; border:0; background:var(--soft); border-radius:10px; padding:12px; font:inherit; font-size:15px; height:46px; }
+  #kbDown { display:none; flex:0 0 auto; width:40px; height:40px; align-items:center; justify-content:center; background:var(--soft); border:0; border-radius:10px; color:var(--ink); cursor:pointer; }
+  #kbDown svg { width:22px; height:22px; }
+  body.kb-open #kbDown { display:flex; }
   form#f textarea:focus { outline:1.5px solid var(--ink); }
   #send { background:var(--ink); color:#fff; border:0; border-radius:10px; height:46px; padding:0 16px; font-weight:700; cursor:pointer; }
   #send:disabled { opacity:.35; }
@@ -114,12 +126,17 @@
 </head>
 <body>
 <header>
+  <button id="menuBtn" type="button" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b id="menuBadge" hidden></b></button>
   <h1>おつかいAI</h1>
-  <div>
-    <button id="tabInbox" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/></svg></span>気になったもの<b id="inboxBadge" hidden></b></button>
-    <button id="newBtn">新しい買い物</button>
-  </div>
+  <span style="width:26px"></span>
 </header>
+<div id="menuMask" hidden></div>
+<nav id="menu" hidden>
+  <button type="button" data-act="chat"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>いまの会話</button>
+  <button type="button" data-act="new"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>新しい買い物</button>
+  <button type="button" data-act="inbox"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/></svg></span>気になったもの<b id="inboxBadge" hidden></b></button>
+  <button type="button" data-act="history"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v6h6M3.5 13a9 9 0 1 0 2.5-7.5L3 9"/><path d="M12 8v5l3 2"/></svg></span>履歴</button>
+</nav>
 
 <section id="inbox" hidden>
   <div class="ibar">
@@ -129,6 +146,11 @@
   <div id="ilist"></div>
 </section>
 
+<section id="history" hidden>
+  <div class="ibar"><div class="hint">この30日間に紹介した商品です。</div></div>
+  <div id="hlist"></div>
+</section>
+
 <main id="log"></main>
 <p class="pr" id="prNote" hidden>※ このアプリの商品リンクには楽天アフィリエイト・Amazonアソシエイト・バリューコマースを使っています(PR)。Amazonのアソシエイトとして、当アプリは適格販売により収入を得ています</p>
 
@@ -136,6 +158,7 @@
   <div id="pv" hidden><img id="pvImg" alt=""><button type="button" id="pvX" aria-label="写真を外す">×</button></div>
   <label id="cam" title="写真から探す" aria-label="写真から探す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input id="file" type="file" accept="image/*" hidden></label>
   <textarea id="q"></textarea>
+  <button type="button" id="kbDown" aria-label="キーボードを下げる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <button id="send">送る</button>
 </form>
 
@@ -156,7 +179,18 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 let state = store.get("otsukai.state", null) || fresh();
-function fresh() { return { id: crypto.randomUUID(), messages: [], view: [] }; }
+// 30分以上離れていたら、自動で新しい会話にする
+if (state.lastActive && Date.now() - state.lastActive > 1800000 && (state.view || []).length) state = fresh();
+function fresh() { return { id: crypto.randomUUID(), messages: [], view: [], lastActive: Date.now() }; }
+// 紹介した商品を30日間ためる履歴
+function pushHistory(items) {
+  if (!items || !items.length) return;
+  const now = Date.now();
+  let h = store.get("otsukai.history", []);
+  items.forEach((it) => { if (it && it.url) h.push({ t: now, it }); });
+  h = h.filter((x) => x.t >= now - 30 * 864e5).slice(-300);
+  store.set("otsukai.history", h);
+}
 function save() { store.set("otsukai.state", state); }
 
 const ICONS = {"inbox": "<path d=\"M3 13h5l1.5 3h5L16 13h5\"/><path d=\"M5.5 5h13L21 13v6H3v-6z\"/>", "camera": "<path d=\"M4 8h3l2-3h6l2 3h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6\"/><path d=\"M16 16l4.5 4.5\"/>", "cart": "<path d=\"M3 4h2l2.4 11h10.8l2-8H6.3\"/><circle cx=\"9\" cy=\"19.5\" r=\"1.3\"/><circle cx=\"17\" cy=\"19.5\" r=\"1.3\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "question": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4\"/><path d=\"M12 16.8v.2\"/>", "warn": "<path d=\"M12 3.5l9.5 16.5h-19z\"/><path d=\"M12 10v4.5\"/><path d=\"M12 17.3v.2\"/>", "chat": "<path d=\"M4 5h16v11H9.5L5 20v-4H4z\"/>"};
@@ -315,6 +349,7 @@ if (!NATIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("/
 $("#pvX").onclick = () => { photo = null; $("#pv").hidden = true; };
 
 async function ask(text, hidden, img) {
+  state.lastActive = Date.now();
   if (img) {
     const content = [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.data.split(",")[1] } }, { type: "text", text }];
     state.messages.push({ role: "user", content });
@@ -338,6 +373,7 @@ async function ask(text, hidden, img) {
       const rank = (it) => (it.match === "exact" ? 0 : 1);
       const items = e.items.map((it, i) => ({ ...it, _i: i })).sort((a, b) => rank(a) - rank(b) || a._i - b._i);
       state.view.push({ kind: "products", items, identified: e.identified });
+      pushHistory(items);
     });
     // AIの文は、最後に書いたものだけ見せる(途中の「探します」や、同じ文の書き直しを重ねて出さない)
     let lastText = "";
@@ -368,7 +404,19 @@ async function ask(text, hidden, img) {
 const PHOTO_DEFAULT = "この写真のものを探して";
 
 function busy(b) { $("#send").disabled = b; $("#q").disabled = b; }
-$("#newBtn").onclick = () => { state = fresh(); save(); showTab("chat"); render(); };
+// ≡ メニュー(新しい買い物 / 気になったもの / 履歴 をここにまとめた)
+function toggleMenu(open) { const show = open === undefined ? $("#menu").hidden : open; $("#menu").hidden = !show; $("#menuMask").hidden = !show; }
+$("#menuBtn").onclick = () => toggleMenu();
+$("#menuMask").onclick = () => toggleMenu(false);
+$("#menu").onclick = (e) => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  toggleMenu(false);
+  const act = b.dataset.act;
+  if (act === "chat") showTab("chat");
+  else if (act === "new") { state = fresh(); save(); showTab("chat"); render(); }
+  else if (act === "inbox") showTab("inbox");
+  else if (act === "history") showTab("history");
+};
 
 // ---- 気になったものリスト(あとで探す) ----
 // 端末ID: アプリでは共有の受け口(ネイティブ)と同じ保存場所を使う。Webではこのブラウザに保存
@@ -432,15 +480,40 @@ async function registerPush() {
 let entries = [], inboxTimer = null, tab = "chat";
 function showTab(t) {
   tab = t;
-  $("#inbox").hidden = t !== "inbox"; $("#log").hidden = t === "inbox"; $("#f").style.display = t === "inbox" ? "none" : "";
-  $("#tabInbox").classList.toggle("on", t === "inbox");
+  $("#inbox").hidden = t !== "inbox";
+  $("#history").hidden = t !== "history";
+  $("#log").hidden = t !== "chat";
+  $("#f").style.display = t === "chat" ? "" : "none";
   if (t === "inbox") { store.set("otsukai.seen", Date.now()); loadInbox(); }
+  if (t === "history") renderHistory();
   badge();
+}
+// 商品1件の行(履歴・結果で使い回す)
+function itemRow(it) {
+  const row = el("div", "ent");
+  const th = el("img", "th"); th.alt = ""; if (it.image) th.src = it.image; th.loading = "lazy"; row.append(th);
+  const b = el("div", "body");
+  b.append(it.match === "exact" ? withIc("div", "idn", "check", it.name) : el("div", "idn", it.name));
+  const s = el("div", "st2"); s.append(el("b", null, yen(it.price)), " " + postage(it) + " / " + (it.store || "") + (it.shop ? " / " + it.shop : "")); b.append(s);
+  const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
+  const acts = el("div", "acts"); acts.append(buy); b.append(acts);
+  row.append(b);
+  return row;
+}
+function renderHistory() {
+  const box = $("#hlist"); box.innerHTML = "";
+  const cut = Date.now() - 30 * 864e5;
+  const h = store.get("otsukai.history", []).filter((x) => x.t >= cut);
+  const seen = new Set(), list = [];
+  for (let i = h.length - 1; i >= 0; i--) { const u = h[i].it?.url; if (!u || seen.has(u)) continue; seen.add(u); list.push(h[i].it); }
+  if (!list.length) { box.append(el("div", "welcome", "まだありません。商品を探すと、ここに30日間たまります。")); return; }
+  list.forEach((it) => box.append(itemRow(it)));
 }
 function badge() {
   const seen = store.get("otsukai.seen", 0);
   const n = entries.filter((e) => e.status !== "pending" && (e.finished || 0) > seen).length;
   $("#inboxBadge").hidden = !n || tab === "inbox"; $("#inboxBadge").textContent = n;
+  $("#menuBadge").hidden = !(n && tab !== "inbox");
 }
 async function inboxApi(path, body) {
   const dev = await deviceId();
@@ -482,7 +555,6 @@ function drawInbox() {
     b.append(acts); d.append(b); box.append(d);
   });
 }
-$("#tabInbox").onclick = () => showTab(tab === "inbox" ? "chat" : "inbox");
 // パソコンなどから写真を「あとで探す」に入れる
 $("#ifile").onchange = async (ev) => {
   const f = ev.target.files[0]; ev.target.value = "";
@@ -509,18 +581,25 @@ takeShared();
 // アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
 loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
 registerPush();
-// キーボードを本体に完全同期して滑らかに追従させる(Claudeアプリと同じ動き)。
-// resize:none で WebView は動かさず、キーボードの高さ分だけ body 下に余白を入れて
-// キーボードのアニメ開始(keyboardWillShow)と同時に CSS を並行アニメさせる。
+// キーボードはネイティブのリサイズに任せる(iOS がフレームを滑らかにアニメする)。
+// 開いている間だけ「下げる」ボタンを出すため、body にクラスを付け外しする。
 if (NATIVE) {
   const Kb = cap("Keyboard");
-  const setKb = (h) => {
-    document.documentElement.style.setProperty("--kb", (h || 0) + "px");
+  Kb?.addListener?.("keyboardWillShow", () => {
+    document.body.classList.add("kb-open");
     requestAnimationFrame(() => { const l = $("#log"); if (l && !l.hidden) l.scrollTop = l.scrollHeight; });
-  };
-  Kb?.addListener?.("keyboardWillShow", (info) => setKb(info?.keyboardHeight || 0));
-  Kb?.addListener?.("keyboardWillHide", () => setKb(0));
+  });
+  Kb?.addListener?.("keyboardWillHide", () => document.body.classList.remove("kb-open"));
 }
+// 「下げる」ボタンでキーボードを閉じる
+$("#kbDown").onclick = () => { const a = document.activeElement; if (a && a.blur) a.blur(); try { cap("Keyboard")?.hide?.(); } catch {} };
+// アプリから離れて30分以上たって戻ってきたら、新しい会話にする
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") { state.lastActive = Date.now(); save(); return; }
+  if (state.lastActive && Date.now() - state.lastActive > 1800000 && (state.view || []).length) {
+    state = fresh(); save(); if (tab === "chat") render();
+  }
+});
 // キーボードは、下にスワイプした時だけ閉じる(Claudeアプリと同じ)。
 // 普通のスクロールやタップでは閉じない。
 ["#log", "#inbox"].forEach((sel) => {
