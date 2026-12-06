@@ -36,6 +36,9 @@
   #menu { position:fixed; top:calc(50px + env(safe-area-inset-top)); left:max(14px, calc((100% - 640px) / 2 + 14px)); z-index:50; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); padding:6px; display:flex; flex-direction:column; min-width:210px; }
   #menu button { display:flex; align-items:center; gap:10px; background:none; border:0; padding:13px 14px; font-size:15px; font-weight:600; color:var(--ink); border-radius:10px; cursor:pointer; text-align:left; }
   #menu button:active { background:var(--soft); }
+  #menu button[aria-current="page"] { background:var(--soft); color:var(--red); }
+  #menu button[aria-current="page"]::after { content:""; width:7px; height:7px; border-radius:999px; background:var(--red); margin-left:auto; }
+  #menu button[aria-current="page"] #inboxBadge { margin-left:8px; }
   #menu .ic svg { width:20px; height:20px; }
   #menu #inboxBadge { margin-left:auto; }
   #history { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 40px; }
@@ -441,7 +444,13 @@ const PHOTO_DEFAULT = "この写真のものを探して";
 
 function busy(b) { $("#send").disabled = b; $("#q").disabled = b; }
 // ≡ メニュー(新しい買い物 / 気になったもの / 履歴 をここにまとめた)
-function toggleMenu(open) { const show = open === undefined ? $("#menu").hidden : open; $("#menu").hidden = !show; $("#menuMask").hidden = !show; }
+function toggleMenu(open) {
+  const show = open === undefined ? $("#menu").hidden : open;
+  if (show) $("#menu").querySelectorAll("button[data-act]").forEach((b) => {
+    if (b.dataset.act === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  $("#menu").hidden = !show; $("#menuMask").hidden = !show;
+}
 $("#menuBtn").onclick = () => toggleMenu();
 $("#menuMask").onclick = () => toggleMenu(false);
 $("#menu").onclick = (e) => {
