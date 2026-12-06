@@ -5,6 +5,7 @@ require "fileutils"
 
 APP_ID = "io.github.ut181749ut.otsukai"
 EXT_ID = "#{APP_ID}.ShareExtension"
+NOTIF_ID = "#{APP_ID}.NotifService"
 URL_SCHEME = "otsukai"
 API_BASE = (ENV["OTSUKAI_API"] || "https://otsukai-ai.saifuban-app.workers.dev").sub(%r{/+$}, "")
 
@@ -23,6 +24,11 @@ File.write(File.join(ios, "ShareExtension", "ShareViewController.swift"), sv)
   FileUtils.cp(File.join(root, "ios-extra", "ShareExtension", f), File.join(ios, "ShareExtension", f))
 end
 FileUtils.cp(File.join(root, "ios-extra", "App.entitlements"), File.join(ios, "App", "App.entitlements"))
+# リッチ通知(写真)用の Notification Service Extension
+FileUtils.mkdir_p(File.join(ios, "NotifService"))
+%w[NotificationService.swift Info.plist].each do |f|
+  FileUtils.cp(File.join(root, "ios-extra", "NotifService", f), File.join(ios, "NotifService", f))
+end
 
 # 本体アプリ: 起動時に端末IDを App Group と Preferences(標準UserDefaults)の両方へ書く。
 # 共有拡張は App Group を読む。Capacitor Preferences は標準UserDefaults の
@@ -149,15 +155,59 @@ else
   puts "ShareExtension を追加しました"
 end
 
+# 3b. 通知サービス拡張のターゲット(通知に写真を出す)
+if project.targets.any? { |t| t.name == "NotifService" }
+  puts "NotifService は追加済み"
+else
+  deploy = app.build_configurations.first.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] || "15.0"
+  nse = project.new_target(:app_extension, "NotifService", :ios, deploy)
+
+  ngroup = project.main_group.find_subpath("NotifService", true)
+  ngroup.set_source_tree("<group>")
+  ngroup.set_path("NotifService")
+  nsrc = ngroup.new_reference("NotificationService.swift")
+  ngroup.new_reference("Info.plist")
+  nse.add_file_references([nsrc])
+
+  version = app.build_configurations.first.build_settings["MARKETING_VERSION"] || "1.0"
+  build = app.build_configurations.first.build_settings["CURRENT_PROJECT_VERSION"] || "1"
+  nse.build_configurations.each do |c|
+    s = c.build_settings
+    s["PRODUCT_BUNDLE_IDENTIFIER"] = NOTIF_ID
+    s["PRODUCT_NAME"] = "$(TARGET_NAME)"
+    s["INFOPLIST_FILE"] = "NotifService/Info.plist"
+    s["GENERATE_INFOPLIST_FILE"] = "YES"
+    s["SWIFT_VERSION"] = "5.0"
+    s["TARGETED_DEVICE_FAMILY"] = "1,2"
+    s["MARKETING_VERSION"] = version
+    s["CURRENT_PROJECT_VERSION"] = build
+    s["SKIP_INSTALL"] = "YES"
+    s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+    s["APPLICATION_EXTENSION_API_ONLY"] = "YES"
+    s["CODE_SIGN_STYLE"] = "Automatic"
+  end
+
+  app.add_dependency(nse)
+  embed2 = app.copy_files_build_phases.find { |p| p.name == "Embed Foundation Extensions" } ||
+           app.new_copy_files_build_phase("Embed Foundation Extensions")
+  embed2.dst_subfolder_spec = "13" # PlugIns
+  nbf = embed2.add_file_reference(nse.product_reference)
+  nbf.settings = { "ATTRIBUTES" => ["RemoveHeadersOnCopy"] }
+  puts "NotifService を追加しました"
+end
+
 # 4. スキーム(共有拡張をビルドに含める)
 project.save
 scheme_path = File.join(proj_path, "xcshareddata", "xcschemes", "App.xcscheme")
 if File.exist?(scheme_path)
   scheme = Xcodeproj::XCScheme.new(scheme_path)
-  ext = project.targets.find { |t| t.name == "ShareExtension" }
-  unless scheme.build_action.entries.any? { |e| e.buildable_references.any? { |r| r.target_name == "ShareExtension" } }
-    scheme.build_action.add_entry(Xcodeproj::XCScheme::BuildAction::Entry.new(ext))
-    scheme.save!
+  changed = false
+  ["ShareExtension", "NotifService"].each do |name|
+    t = project.targets.find { |x| x.name == name } or next
+    next if scheme.build_action.entries.any? { |e| e.buildable_references.any? { |r| r.target_name == name } }
+    scheme.build_action.add_entry(Xcodeproj::XCScheme::BuildAction::Entry.new(t))
+    changed = true
   end
+  scheme.save! if changed
 end
 puts "iOS プロジェクトの準備ができました"
