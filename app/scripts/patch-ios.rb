@@ -103,6 +103,10 @@ unless src.include?("otsukai.device")
         let __buy = UNNotificationAction(identifier: "buy", title: "買う", options: [.foreground])
         let __cat = UNNotificationCategory(identifier: "FOUND", actions: [__buy], intentIdentifiers: [], options: [])
         UNUserNotificationCenter.current().setNotificationCategories([__cat])
+        // 登録済みカテゴリ数を Preferences(標準)に書く。JS の診断ver行(Cat)で確認用。
+        UNUserNotificationCenter.current().getNotificationCategories { __cs in
+            __ostd.set(String(__cs.count), forKey: "CapacitorStorage.otsukai.catcount")
+        }
   SWIFT
   if src =~ /(func application\([^)]*didFinishLaunchingWithOptions[^\n]*\{)/
     src = src.sub($1, $1 + "\n" + snippet)
