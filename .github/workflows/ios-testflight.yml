@@ -87,6 +87,12 @@ jobs:
                 relationships:{bundleId:{data:{type:"bundleIds",id:row.id}}}}})});
               console.log("  enable push ->",res.status,JSON.stringify(res.d).slice(0,200));
             }
+            // 開発用プロファイルを自動署名が作れるよう、ダミーのデバイスを1台登録しておく
+            // (アーカイブの自動署名がデバイス0台だと失敗する。配布には影響しない)
+            const udid="00008030-000A4D8E0C68802E";
+            const dev=await api("/v1/devices",{method:"POST",body:JSON.stringify({data:{
+              type:"devices",attributes:{name:"ci-placeholder",platform:"IOS",udid}}})});
+            console.log("register device ->",dev.status,JSON.stringify(dev.d).slice(0,160));
           })().catch(e=>console.log("CAP STEP FAILED:",String(e)));
           '
 
@@ -123,10 +129,10 @@ jobs:
           })().catch(e=>console.log("PROFILE DELETE FAILED:",String(e)));
           '
 
-      # 配布署名でアーカイブする。CODE_SIGN_IDENTITY=Apple Distribution で配布署名を強制し、
-      # 開発用プロファイル(デバイス登録が要る)を要求させない。これで aps-environment 等の
-      # エンタイトルメントがアプリに正しく埋め込まれる(署名なしアーカイブだと落ちていた)。
-      - name: 組み立てる(アーカイブ・配布署名)
+      # 自動署名でアーカイブする(デバイスを1台登録済みなので開発用プロファイルも作れる)。
+      # 署名付きアーカイブにすることで aps-environment 等のエンタイトルメントが埋め込まれ、
+      # 次の export(配布・app-store 再署名)でそれが引き継がれる。
+      - name: 組み立てる(アーカイブ・自動署名)
         working-directory: app/ios/App
         run: |
           set -o pipefail
@@ -138,7 +144,6 @@ jobs:
             -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
             DEVELOPMENT_TEAM=${{ secrets.APPLE_TEAM_ID }} \
             CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive | tail -45
 
