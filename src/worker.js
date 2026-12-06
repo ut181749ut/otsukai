@@ -6,7 +6,7 @@ import { yahooReady, yahooSearch, yahooItem } from "./yahoo.js";
 import { inboxRoute, debugDump, DEBUG_KEY, logEvent } from "./inbox.js";
 export { InboxDO } from "./inbox.js";
 
-const RAKUTEN_SEARCH = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601";
+const RAKUTEN_SEARCH = "https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601";
 const MAX_STEPS = 8;
 
 const SYSTEM = `あなたは「おつかいAI」。ユーザーの買い物を手伝う。少ない手数で、頼まれた物そのものを持ってくるのが仕事。
@@ -344,7 +344,7 @@ async function runTool(ctx, name, input) {
 
 const clampQty = (q) => Math.min(10, Math.max(1, Number(q) | 0 || 1));
 
-const rakutenReady = (env) => Boolean(env.RAKUTEN_APP_ID && env.RAKUTEN_ACCESS_KEY);
+const rakutenReady = (env) => Boolean(env.RAKUTEN_APP_ID);
 
 // 実際に探した店の名前(AIが「探していない店で見つからなかった」と言わないように渡す)
 function searchedStores(env, store) {
@@ -400,7 +400,6 @@ async function getItem(env, code, hint) {
 async function rakuten(env, params) {
   const q = new URLSearchParams({
     applicationId: env.RAKUTEN_APP_ID || "",
-    accessKey: env.RAKUTEN_ACCESS_KEY || "",
     format: "json",
     formatVersion: "2",
     hits: "5",
@@ -410,12 +409,7 @@ async function rakuten(env, params) {
     ...params,
   });
   const r = await fetch(`${RAKUTEN_SEARCH}?${q}`, {
-    headers: {
-      accessKey: env.RAKUTEN_ACCESS_KEY || "",
-      Referer: env.SITE_URL || "https://example.com/",
-      Origin: (env.SITE_URL || "https://example.com/").replace(/\/$/, ""),
-      "User-Agent": "otsukai-ai/0.2",
-    },
+    headers: { "User-Agent": "otsukai-ai/0.2" },
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return { error: "rakuten_error", message: d?.error_description || d?.error || "HTTP " + r.status };
@@ -433,8 +427,12 @@ export function normalize(it) {
     shop: it.shopName,
     review: { average: it.reviewAverage, count: it.reviewCount },
     url: it.affiliateUrl || it.itemUrl,
-    image: typeof img === "string" ? img : img?.imageUrl,
+    // 楽天画像は _ex=128x128 と小さいので大きく(_ex=500x500)して鮮明にする
+    image: bigRakutenImg(typeof img === "string" ? img : img?.imageUrl),
   };
+}
+function bigRakutenImg(url) {
+  return url ? url.replace(/_ex=\d+x\d+/, "_ex=500x500") : url;
 }
 
 async function rakutenSearch(env, input) {
