@@ -91,17 +91,7 @@ jobs:
           '
 
       # アーカイブは署名なしで作る(開発用プロファイルもデバイス登録もいらない)。署名は export で行う。
-      - name: 組み立てる(アーカイブ・署名なし)
-        working-directory: app/ios/App
-        run: |
-          set -o pipefail
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
-            CODE_SIGNING_ALLOWED=NO \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            archive | tail -40
-
-      # 既存のプロファイルを消して、export の -allowProvisioningUpdates に push 権限入りの
+      # 既存のプロファイルを消して、アーカイブの -allowProvisioningUpdates に push 権限入りの
       # プロファイルを新しく作り直させる(古いキャッシュされたプロファイルが push 無しだった)。
       - name: 古いプロファイルを削除(push入りで作り直させる)
         env:
@@ -132,6 +122,31 @@ jobs:
             }
           })().catch(e=>console.log("PROFILE DELETE FAILED:",String(e)));
           '
+
+      # 配布署名でアーカイブする。CODE_SIGN_IDENTITY=Apple Distribution で配布署名を強制し、
+      # 開発用プロファイル(デバイス登録が要る)を要求させない。これで aps-environment 等の
+      # エンタイトルメントがアプリに正しく埋め込まれる(署名なしアーカイブだと落ちていた)。
+      - name: 組み立てる(アーカイブ・配布署名)
+        working-directory: app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM=${{ secrets.APPLE_TEAM_ID }} \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            archive | tail -45
+
+      - name: 診断 署名済みentitlements(aps-environmentが入ったか)
+        run: |
+          APP=$(ls -d $RUNNER_TEMP/App.xcarchive/Products/Applications/*.app | head -1)
+          echo "APP=$APP"
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -i "aps-environment" && echo "APS OK" || echo "(aps-environment NOT found)"
 
       - name: TestFlight に上げる
         run: |
