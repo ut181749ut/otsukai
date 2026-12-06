@@ -618,24 +618,16 @@ document.addEventListener("visibilitychange", () => {
     state = fresh(); save(); if (tab === "chat") render();
   }
 });
-// キーボードは、下にスワイプした時だけ閉じる(Claudeアプリと同じ)。
-// 普通のスクロールやタップでは閉じない。
-["#log", "#inbox"].forEach((sel) => {
+// タップでキーボードを下ろす(Claudeアプリと同じ)。スクロールでは消さない。
+// 指がほとんど動かなかった(=タップ)時だけ閉じる。
+["#log", "#inbox", "#history"].forEach((sel) => {
   const el = $(sel); if (!el) return;
-  let y0 = 0, atEdge = false, moved = 0;
-  el.addEventListener("touchstart", (e) => {
-    y0 = e.touches[0].clientY; moved = 0;
-    // 一番下にいる、または一番上にいる時だけ「閉じる用スワイプ」とみなす
-    const bottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-    const top = el.scrollTop <= 0;
-    atEdge = bottom || top;
-  }, { passive: true });
-  el.addEventListener("touchmove", (e) => {
-    moved = e.touches[0].clientY - y0;
-  }, { passive: true });
+  let x0 = 0, y0 = 0, moved = 0;
+  el.addEventListener("touchstart", (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = 0; }, { passive: true });
+  el.addEventListener("touchmove", (e) => { const t = e.touches[0]; moved = Math.max(moved, Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0)); }, { passive: true });
   el.addEventListener("touchend", () => {
     const a = document.activeElement;
-    if (atEdge && moved > 70 && a && a.tagName === "TEXTAREA") a.blur();
+    if (moved < 10 && a && a.tagName === "TEXTAREA") a.blur();
   }, { passive: true });
 });
 </script>
