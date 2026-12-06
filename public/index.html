@@ -221,12 +221,12 @@ const postage = (it) => it.postage_included === true ? (it.store === "Yahoo!シ�
 // お店の画面は、アプリではアプリの中(Chromeカスタムタブ / Safari)で開き、閉じるとおつかいAIに戻る
 async function openStore(url) {
   if (!/^https:\/\//.test(url || "")) return;
-  // アプリでは必ずアプリ内ブラウザ(SafariをアプリにのせたView)で開く。外のSafariには飛ばさない
   if (NATIVE) {
-    try {
-      await cap("Browser").open({ url, presentationStyle: "fullscreen" });
-      return;
-    } catch (e) {}
+    // システム側で開く。ユニバーサルリンクが効いて、公式アプリ(Amazon/Yahoo/楽天)が
+    // 入っていればそのアプリで商品ページが開く(ログイン済み・支払い設定済みなので速い)。
+    // 入っていなければ Safari が開く。
+    try { window.open(url, "_system"); return; } catch (e) {}
+    try { await cap("Browser").open({ url }); return; } catch (e) {}
   }
   window.open(url, "_blank", "noopener");
 }
