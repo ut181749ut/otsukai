@@ -126,6 +126,12 @@ jobs:
               }
               if(!profs.length) console.log(bid,"no existing profiles");
             }
+            // 証明書が上限に達すると自動署名が失敗するので、古い証明書を消して作り直させる
+            const certs=await api("/v1/certificates?limit=200");
+            for(const c of (certs.d.data||[])){
+              const del=await api("/v1/certificates/"+c.id,{method:"DELETE"});
+              console.log("revoke cert",c.attributes&&c.attributes.certificateType,"->",del.status);
+            }
           })().catch(e=>console.log("PROFILE DELETE FAILED:",String(e)));
           '
 
