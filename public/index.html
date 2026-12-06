@@ -22,7 +22,7 @@
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
-  header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) max(20px, calc((100% - 640px) / 2 + 20px)) 14px; background:var(--paper); gap:10px; }
+  header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left)); background:var(--paper); gap:10px; }
   header h1 { white-space:nowrap; }
   header h1 { font-size:22px; font-weight:900; letter-spacing:-.02em; margin:0; }
   header div { display:flex; gap:16px; }
@@ -33,7 +33,7 @@
   #menuBtn svg { width:26px; height:26px; }
   #menuBadge { position:absolute; top:2px; right:2px; width:8px; height:8px; background:var(--red); border-radius:999px; }
   #menuMask { position:fixed; inset:0; z-index:40; }
-  #menu { position:fixed; top:calc(50px + env(safe-area-inset-top)); left:max(14px, calc((100% - 640px) / 2 + 14px)); z-index:50; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); padding:6px; display:flex; flex-direction:column; min-width:210px; }
+  #menu { position:fixed; top:calc(50px + env(safe-area-inset-top)); left:calc(14px + env(safe-area-inset-left)); z-index:50; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); padding:6px; display:flex; flex-direction:column; min-width:210px; }
   #menu button { display:flex; align-items:center; gap:10px; background:none; border:0; padding:13px 14px; font-size:15px; font-weight:600; color:var(--ink); border-radius:10px; cursor:pointer; text-align:left; }
   #menu button:active { background:var(--soft); }
   #menu button[aria-current="page"] { background:var(--soft); color:var(--red); }
