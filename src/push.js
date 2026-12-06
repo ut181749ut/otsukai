@@ -37,10 +37,13 @@ async function makeJwt(env) {
 }
 
 // 1台にプッシュを送る。戻り値は { ok } か { error }。失敗してもアプリ全体は止めない。
-export async function sendPush(env, token, { title, body, data }) {
+export async function sendPush(env, token, { title, body, data, category, imageUrl }) {
   if (!apnsReady(env) || !token) return { error: "not_ready" };
   let jwt;
   try { jwt = await makeJwt(env); } catch (e) { cached = null; return { error: "jwt", message: String(e?.message || e) }; }
+  const aps = { alert: { title, body }, sound: "default" };
+  if (category) aps.category = category;        // 「買う」ボタン用のカテゴリ
+  if (imageUrl) aps["mutable-content"] = 1;      // 画像を出すため(Service Extensionが受け取る)
   const r = await fetch(APNS_HOST + "/3/device/" + token, {
     method: "POST",
     headers: {
@@ -49,7 +52,7 @@ export async function sendPush(env, token, { title, body, data }) {
       "apns-push-type": "alert",
       "apns-priority": "10",
     },
-    body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" }, ...data }),
+    body: JSON.stringify({ aps, ...(imageUrl ? { image_url: imageUrl } : {}), ...data }),
   });
   if (r.ok) return { ok: true };
   const text = await r.text().catch(() => "");

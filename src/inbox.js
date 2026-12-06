@@ -154,7 +154,12 @@ export class InboxDO {
     const body = e.status === "found"
       ? (e.identified || top?.name || "商品") + (top?.price ? " ¥" + Number(top.price).toLocaleString("ja-JP") : "")
       : (e.text || "共有したもの") + " は見つかりませんでした。タップして相談できます";
-    const r = await sendPush(this.env, token, { title, body, data: { entryId: e.id } }).catch((err) => ({ error: String(err?.message || err) }));
+    const r = await sendPush(this.env, token, {
+      title, body,
+      category: e.status === "found" ? "FOUND" : undefined,
+      imageUrl: e.status === "found" ? (top?.image || undefined) : undefined,
+      data: { entryId: e.id, buyUrl: (e.status === "found" && top?.url) || "" },
+    }).catch((err) => ({ error: String(err?.message || err) }));
     logEvent(this.env, { op: "push", dev: dev0, status: e.status, sent: !r?.error, result: r?.error || "ok", body: body.slice(0, 50) });
     if (r?.error === "apns_410") await this.ctx.storage.delete("apns");
   }

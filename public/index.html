@@ -495,8 +495,12 @@ async function registerPush() {
     });
     // 登録に失敗したら理由をサーバーに残す(権限/プロファイルの切り分け用)
     Push.addListener("registrationError", (e) => pushPing("p_regerr", String(e?.error || e)));
-    // 通知をタップしてアプリが開いたら「気になったもの」を見せる
-    Push.addListener("pushNotificationActionPerformed", () => { showTab("inbox"); loadInbox(); });
+    // 通知をタップ/「買う」ボタンを押したとき
+    Push.addListener("pushNotificationActionPerformed", (ev) => {
+      const url = ev?.notification?.data?.buyUrl;
+      if (ev?.actionId === "buy" && url) { openStore(url); return; }  // 「買う」→ 店を開く
+      showTab("inbox"); loadInbox();                                    // 本体タップ → 気になったもの
+    });
     pushPing("p_reg");
     await Push.register();
     pushPing("p_regcalled");

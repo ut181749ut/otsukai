@@ -30,6 +30,10 @@ FileUtils.cp(File.join(root, "ios-extra", "App.entitlements"), File.join(ios, "A
 # 既存の AppDelegate.swift に差し込む(新規ファイルを足さないのでコンパイル漏れが起きない)。
 appdelegate = File.join(ios, "App", "AppDelegate.swift")
 src = File.read(appdelegate)
+unless src.include?("import UserNotifications")
+  src = src.sub(/(import Capacitor\n)/, "\\1import UserNotifications\n")
+  File.write(appdelegate, src)
+end
 unless src.include?("otsukai.device")
   snippet = <<~SWIFT
 
@@ -46,6 +50,10 @@ unless src.include?("otsukai.device")
         }
         __ostd.set(__oid, forKey: __ocap)
         UserDefaults(suiteName: "group.#{APP_ID}")?.set(__oid, forKey: "otsukai.device")
+        // 通知に「買う」ボタンを出すためのカテゴリ登録
+        let __buy = UNNotificationAction(identifier: "buy", title: "買う", options: [.foreground])
+        let __cat = UNNotificationCategory(identifier: "FOUND", actions: [__buy], intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([__cat])
   SWIFT
   if src =~ /(func application\([^)]*didFinishLaunchingWithOptions[^\n]*\{)/
     src = src.sub($1, $1 + "\n" + snippet)
