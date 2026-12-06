@@ -16,18 +16,25 @@ async function call(env, params) {
   return (d.hits || []).map((h) => normalizeYahoo(h, env)).filter((x) => x.url && x.price > 0);
 }
 
-// デバッグ: 生のYahooレスポンスからmediumとexImageを比較する
+// デバッグ: 画像のサイズ記号ごとにバイト数を比較して、一番大きいものを探す
 export async function yahooRawImages(env, keyword) {
-  const q = new URLSearchParams({ appid: env.YAHOO_CLIENT_ID, results: "4", in_stock: "true", query: String(keyword || "コーヒー").slice(0, 100) });
+  const q = new URLSearchParams({ appid: env.YAHOO_CLIENT_ID, results: "1", in_stock: "true", query: String(keyword || "コーヒー").slice(0, 100) });
   const r = await fetch(`${API}?${q}`, { headers: { "User-Agent": "otsukai-ai/0.3" } });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return { error: d?.Error?.Message || "HTTP " + r.status };
-  return (d.hits || []).map((h) => ({
-    name: (h.name || "").slice(0, 20),
-    medium: h?.image?.medium,
-    exImage: h?.exImage?.url,
-    exW: h?.exImage?.width,
-  }));
+  const h = (d.hits || [])[0];
+  if (!h) return { error: "no hits" };
+  const med = h?.image?.medium || "";
+  const base = med.replace(/\/i\/[a-z]\//, "/i/{S}/");
+  const out = { name: (h.name || "").slice(0, 20), medium: med, sizes: {} };
+  for (const s of ["n", "g", "l", "j", "m", "t"]) {
+    const u = base.replace("{S}", s);
+    try {
+      const resp = await fetch(u, { headers: { "User-Agent": "otsukai-ai/0.3" } });
+      out.sizes[s] = resp.ok ? Number(resp.headers.get("content-length") || 0) : resp.status;
+    } catch (e) { out.sizes[s] = "err"; }
+  }
+  return out;
 }
 
 // バリューコマースのMyLink形式。Yahooの商品URLを包むと、そのまま紹介料のつくリンクになる
