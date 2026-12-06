@@ -34,7 +34,8 @@ export function normalizeYahoo(h, env) {
     shop: h?.seller?.name || "",
     review: h?.review?.count ? { average: h.review.rate, count: h.review.count } : null,
     url: vcLink(env, h.url),
-    image: h?.image?.medium || h?.image?.small,
+    // exImage(拡大画像)を優先。無ければ medium。画質が粗くならないように大きいURLを使う
+    image: h?.exImage?.url || h?.image?.medium || h?.image?.small,
     jan: h.janCode || undefined,
   };
 }
