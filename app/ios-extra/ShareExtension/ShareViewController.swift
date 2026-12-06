@@ -8,26 +8,38 @@ let APP_GROUP_ID = "group.io.github.ut181749ut.otsukai"
 let API_BASE = "__OTSUKAI_API__"
 
 class ShareViewController: UIViewController {
+    private let card = UIView()
     private let label = UILabel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(white: 1, alpha: 0.98)
-        label.text = "おつかいAIに送っています…"
+        // 真っ白な全画面はやめ、薄暗い幕+中央の小さなトーストだけにする(目障りな白画面対策)
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.28)
+
+        card.backgroundColor = UIColor(white: 0.1, alpha: 0.95)
+        card.layer.cornerRadius = 16
+        card.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(card)
+
+        label.text = "送信中…"
+        label.textColor = .white
+        label.font = .systemFont(ofSize: 15, weight: .medium)
         label.textAlignment = .center
         label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            label.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -24),
-        ])
-    }
+        card.addSubview(label)
 
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
+        NSLayoutConstraint.activate([
+            card.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 48),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -48),
+            label.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
+            label.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16),
+            label.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            label.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+        ])
+
         ping("open")   // 起動した合図をサーバーへ(起動すらしてないのか切り分ける)
         Task { await handleShare() }
     }
@@ -64,8 +76,8 @@ class ShareViewController: UIViewController {
         let ok = await upload(image: imageDataURL, thumb: thumbDataURL, text: text)
         ping(ok ? "upok" : "upng")
         await MainActor.run {
-            self.label.text = ok ? "送りました。\n見つかったら通知します。" : "送れませんでした。\nアプリから試してください。"
-            DispatchQueue.main.asyncAfter(deadline: .now() + (ok ? 1.1 : 1.8)) {
+            self.label.text = ok ? "送りました" : "送れませんでした"
+            DispatchQueue.main.asyncAfter(deadline: .now() + (ok ? 0.3 : 1.5)) {
                 self.extensionContext?.completeRequest(returningItems: nil)
             }
         }
