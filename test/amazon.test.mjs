@@ -20,7 +20,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (amazonDown) return res({ errors: [{ message: "TooManyRequests" }] }, 429);
     return url.endsWith("/searchItems") ? res({ searchResult: { items: [AMZ] } }) : res({ itemsResult: { items: [AMZ] } });
   }
-  if (url.includes("openapi.rakuten.co.jp")) return res({ Items: [RAK] });
+  if (url.includes("app.rakuten.co.jp")) return res({ Items: [RAK] });
   if (url.includes("api.anthropic.com")) return res(claude.shift());
   throw new Error("unexpected " + url);
 };

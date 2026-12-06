@@ -9,7 +9,7 @@ globalThis.fetch = async (url, init = {}) => {
   calls.push({ url, body: init.body ? JSON.parse(init.body) : null });
   const res = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
   if (url.includes("api.anthropic.com")) return res(claudeScript.shift());
-  if (url.includes("openapi.rakuten.co.jp")) return res({ Items: items });
+  if (url.includes("app.rakuten.co.jp")) return res({ Items: items });
   throw new Error("unexpected " + url);
 };
 const env = { ANTHROPIC_API_KEY: "x", RAKUTEN_APP_ID: "a", RAKUTEN_ACCESS_KEY: "k", ASSETS: { fetch: () => new Response("html") } };
