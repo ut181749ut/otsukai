@@ -633,17 +633,16 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 // タップでキーボードを下ろす(Claudeアプリと同じ)。スクロールでは消さない。
-// 指がほとんど動かなかった(=タップ)時だけ閉じる。
-["#log", "#inbox", "#history"].forEach((sel) => {
-  const el = $(sel); if (!el) return;
+// 画面のどこでも拾う(iPadなど広い画面でも効くように)。入力欄のタップは除外。
+(() => {
   let x0 = 0, y0 = 0, moved = 0;
-  el.addEventListener("touchstart", (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = 0; }, { passive: true });
-  el.addEventListener("touchmove", (e) => { const t = e.touches[0]; moved = Math.max(moved, Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0)); }, { passive: true });
-  el.addEventListener("touchend", () => {
+  document.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (!t) return; x0 = t.clientX; y0 = t.clientY; moved = 0; }, { passive: true, capture: true });
+  document.addEventListener("touchmove", (e) => { const t = e.touches[0]; if (!t) return; moved = Math.max(moved, Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0)); }, { passive: true, capture: true });
+  document.addEventListener("touchend", (e) => {
     const a = document.activeElement;
-    if (moved < 10 && a && a.tagName === "TEXTAREA") a.blur();
-  }, { passive: true });
-});
+    if (moved < 10 && a && a.tagName === "TEXTAREA" && !(e.target.closest && e.target.closest("#f"))) a.blur();
+  }, { passive: true, capture: true });
+})();
 </script>
 </body>
 </html>
