@@ -44,6 +44,9 @@
   .aboutbox p { color:var(--sub); font-size:13px; line-height:1.9; margin:0 0 14px; }
 
   #log { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 28px; display:flex; flex-direction:column; gap:20px; }
+  /* iPadなど広い画面で、中央列の右端にスクロールバーが浮いて見えるのを消す */
+  #log::-webkit-scrollbar, #inbox::-webkit-scrollbar, #history::-webkit-scrollbar, #about::-webkit-scrollbar { width:0; height:0; display:none; }
+  #log, #inbox, #history, #about { scrollbar-width:none; -ms-overflow-style:none; }
   .msg { line-height:1.85; white-space:pre-wrap; word-break:break-word; font-size:15px; }
   .user { align-self:flex-end; max-width:82%; background:var(--ink); color:#fff; padding:12px 16px; border-radius:18px 18px 4px 18px; }
   .ai { align-self:stretch; max-width:100%; }
