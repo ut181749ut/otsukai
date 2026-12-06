@@ -177,6 +177,7 @@ else
     s["PRODUCT_NAME"] = "$(TARGET_NAME)"
     s["INFOPLIST_FILE"] = "NotifService/Info.plist"
     s["GENERATE_INFOPLIST_FILE"] = "YES"
+    s["INFOPLIST_KEY_CFBundleDisplayName"] = "おつかいAI"
     s["SWIFT_VERSION"] = "5.0"
     s["TARGETED_DEVICE_FAMILY"] = "1,2"
     s["MARKETING_VERSION"] = version
