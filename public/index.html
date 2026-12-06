@@ -39,6 +39,9 @@
   #menu .ic svg { width:20px; height:20px; }
   #menu #inboxBadge { margin-left:auto; }
   #history { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 40px; }
+  #about { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; width:100%; max-width:640px; margin:0 auto; padding:20px; }
+  .aboutbox h2 { font-size:17px; margin:0 0 14px; }
+  .aboutbox p { color:var(--sub); font-size:13px; line-height:1.9; margin:0 0 14px; }
 
   #log { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; width:100%; max-width:640px; margin:0 auto; padding:16px 20px 28px; display:flex; flex-direction:column; gap:20px; }
   .msg { line-height:1.85; white-space:pre-wrap; word-break:break-word; font-size:15px; }
@@ -144,6 +147,7 @@
   <button type="button" data-act="new"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>新しい買い物</button>
   <button type="button" data-act="inbox"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/></svg></span>気になったもの<b id="inboxBadge" hidden></b></button>
   <button type="button" data-act="history"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v6h6M3.5 13a9 9 0 1 0 2.5-7.5L3 9"/><path d="M12 8v5l3 2"/></svg></span>履歴</button>
+  <button type="button" data-act="about"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg></span>広告について</button>
 </nav>
 
 <section id="inbox" hidden>
@@ -159,8 +163,15 @@
   <div id="hlist"></div>
 </section>
 
+<section id="about" hidden>
+  <div class="aboutbox">
+    <h2>広告・アフィリエイトについて</h2>
+    <p>このアプリの商品リンクには、Amazonアソシエイト・楽天アフィリエイト・バリューコマースなどのアフィリエイト(広告)を使っています。リンクから購入されると、アプリに紹介料が入ることがあります。価格や送料は変わりません。</p>
+    <p>当アプリは Amazon のアソシエイトとして、適格販売により収入を得ています。</p>
+  </div>
+</section>
+
 <main id="log"></main>
-<p class="pr" id="prNote" hidden>広告を含みます(アフィリエイト)。Amazonのアソシエイトとして適格販売により収入を得ています。</p>
 
 <form id="f">
   <div id="pv" hidden><img id="pvImg" alt=""><button type="button" id="pvX" aria-label="写真を外す">×</button></div>
@@ -259,7 +270,6 @@ function render() {
     log.append(node);
   });
   state.shown = state.view.length;
-  $("#prNote").hidden = !state.view.some((v) => v.kind === "products" || v.kind === "checkout" || v.kind === "store_link");
   // 画像が読み込まれて高さが変わっても、いちばん下(絞り込みボタン)が入力欄に隠れないようにする
   const toBottom = () => { log.scrollTop = log.scrollHeight; };
   toBottom(); requestAnimationFrame(toBottom);
@@ -430,6 +440,7 @@ $("#menu").onclick = (e) => {
   else if (act === "new") { state = fresh(); save(); showTab("chat"); render(); }
   else if (act === "inbox") showTab("inbox");
   else if (act === "history") showTab("history");
+  else if (act === "about") showTab("about");
 };
 
 // ---- 気になったものリスト(あとで探す) ----
@@ -496,6 +507,7 @@ function showTab(t) {
   tab = t;
   $("#inbox").hidden = t !== "inbox";
   $("#history").hidden = t !== "history";
+  $("#about").hidden = t !== "about";
   $("#log").hidden = t !== "chat";
   $("#f").style.display = t === "chat" ? "" : "none";
   if (t === "inbox") { store.set("otsukai.seen", Date.now()); loadInbox(); }
