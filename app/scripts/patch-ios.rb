@@ -113,6 +113,29 @@ unless src.include?("otsukai.device")
   end
 end
 
+# 「買う」カテゴリを毎回のアクティブ化でも登録し直す(何かに消されても復活する)。
+# あわせて登録済みカテゴリ数を Preferences(標準)に書き、JS の診断ver行で確認できるようにする。
+src = File.read(appdelegate)
+unless src.include?("otsukai.recat")
+  recat = <<~SWIFT
+
+        // おつかい: 「買う」カテゴリを毎回登録し直す(消されても復活)。otsukai.recat
+        let __rbuy = UNNotificationAction(identifier: "buy", title: "買う", options: [.foreground])
+        let __rcat = UNNotificationCategory(identifier: "FOUND", actions: [__rbuy], intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([__rcat])
+        UNUserNotificationCenter.current().getNotificationCategories { __cs in
+            UserDefaults.standard.set(String(__cs.count), forKey: "CapacitorStorage.otsukai.catcount")
+        }
+  SWIFT
+  if src =~ /(func applicationDidBecomeActive\([^)]*\)[^\n{]*\{)/
+    src = src.sub($1, $1 + recat)
+    File.write(appdelegate, src)
+    puts "applicationDidBecomeActive にカテゴリ再登録を追加しました"
+  else
+    puts "警告: applicationDidBecomeActive が見つからず、カテゴリ再登録を追加できませんでした"
+  end
+end
+
 # 本体アプリ: APNs トークンを Capacitor のプッシュプラグインへ転送するメソッドを足す。
 # これが無いと register() しても registration イベントが発火しない(トークンがプラグインに届かない)。
 src = File.read(appdelegate)

@@ -271,7 +271,9 @@ function render() {
       (async () => {
         try {
           const id = await deviceId();
-          vEl.textContent = base + " id:" + (id ? id.slice(-6) : "none") + (window.__devErr ? " e:" + window.__devErr.slice(0, 40) : "");
+          let cat = "";
+          try { const pr = cap("Preferences"); if (pr) { const r = await pr.get({ key: "otsukai.catcount" }); if (r && r.value != null) cat = " Cat" + r.value; } } catch (e2) {}
+          vEl.textContent = base + " id:" + (id ? id.slice(-6) : "none") + cat + (window.__devErr ? " e:" + window.__devErr.slice(0, 40) : "");
         } catch (e) { vEl.textContent = base + " id:ERR " + String((e && e.message) || e).slice(0, 40); }
       })();
     }
