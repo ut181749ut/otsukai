@@ -16,6 +16,20 @@ async function call(env, params) {
   return (d.hits || []).map((h) => normalizeYahoo(h, env)).filter((x) => x.url && x.price > 0);
 }
 
+// デバッグ: 生のYahooレスポンスからmediumとexImageを比較する
+export async function yahooRawImages(env, keyword) {
+  const q = new URLSearchParams({ appid: env.YAHOO_CLIENT_ID, results: "4", in_stock: "true", query: String(keyword || "コーヒー").slice(0, 100) });
+  const r = await fetch(`${API}?${q}`, { headers: { "User-Agent": "otsukai-ai/0.3" } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: d?.Error?.Message || "HTTP " + r.status };
+  return (d.hits || []).map((h) => ({
+    name: (h.name || "").slice(0, 20),
+    medium: h?.image?.medium,
+    exImage: h?.exImage?.url,
+    exW: h?.exImage?.width,
+  }));
+}
+
 // バリューコマースのMyLink形式。Yahooの商品URLを包むと、そのまま紹介料のつくリンクになる
 export function vcLink(env, url) {
   if (!env?.YAHOO_VC_SID || !env?.YAHOO_VC_PID || !url) return url;

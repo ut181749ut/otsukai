@@ -2,7 +2,7 @@
 // Cloudflare Worker。画面は public/ (assets) から配信し、/api/* をここで処理する。
 
 import { amazonReady, amazonSearch, amazonItem, amazonSearchLink } from "./amazon.js";
-import { yahooReady, yahooSearch, yahooItem } from "./yahoo.js";
+import { yahooReady, yahooSearch, yahooItem, yahooRawImages } from "./yahoo.js";
 import { inboxRoute, debugDump, DEBUG_KEY, logEvent } from "./inbox.js";
 export { InboxDO } from "./inbox.js";
 
@@ -128,6 +128,10 @@ export default {
     if (url.pathname === "/api/_debug") {
       if (url.searchParams.get("k") !== DEBUG_KEY) return json({ error: "nope" }, 403);
       return json({ events: await debugDump(env) });
+    }
+    if (url.pathname === "/api/_img") {
+      if (url.searchParams.get("k") !== DEBUG_KEY) return json({ error: "nope" }, 403);
+      return json(await yahooRawImages(env, url.searchParams.get("q") || "コーヒー"));
     }
     // 共有拡張などからの「合図」。到達したことをログに残すだけ
     if (url.pathname === "/api/_ping") {
