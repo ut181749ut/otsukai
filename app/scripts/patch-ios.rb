@@ -37,8 +37,51 @@ end
 appdelegate = File.join(ios, "App", "AppDelegate.swift")
 src = File.read(appdelegate)
 unless src.include?("import UserNotifications")
-  src = src.sub(/(import Capacitor\n)/, "\\1import UserNotifications\n")
+  src = src.sub(/(import Capacitor\n)/, "\\1import UserNotifications\nimport SafariServices\n")
   File.write(appdelegate, src)
+end
+
+# 「買う」: otsukai://go?u=<商品URL> を受けたら、公式アプリがあればそれで開き、
+# 無ければ外の Safari ではなくアプリ内ブラウザ(SFSafariViewController)で開く。
+src = File.read(appdelegate)
+unless src.include?("otsukai://go")
+  handler = <<~SWIFT
+
+        // おつかい: 「買う」の遷移。公式アプリ優先、無ければアプリ内ブラウザ(外のSafariには飛ばさない)
+        if url.scheme == "otsukai", url.host == "go",
+           let __c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let __u = __c.queryItems?.first(where: { $0.name == "u" })?.value,
+           let __real = URL(string: __u) {
+            UIApplication.shared.open(__real, options: [.universalLinksOnly: true]) { ok in
+                if !ok {
+                    DispatchQueue.main.async {
+                        let __vc = SFSafariViewController(url: __real)
+                        var __top = self.window?.rootViewController
+                        while let __p = __top?.presentedViewController { __top = __p }
+                        __top?.present(__vc, animated: true)
+                    }
+                }
+            }
+            return true
+        }
+  SWIFT
+  if src =~ /(func application\([^)]*open url: URL[^\n]*\{)/
+    src = src.sub($1, $1 + handler)
+    File.write(appdelegate, src)
+    puts "AppDelegate に「買う」遷移を追加しました"
+  else
+    # open:url メソッドが無ければ丸ごと足す(クラスの最後の } の直前)
+    full = <<~SWIFT
+
+      func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+      #{handler}
+          return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
+      }
+    SWIFT
+    src = src.sub(/\n\}\s*\z/, "\n" + full + "}\n")
+    File.write(appdelegate, src)
+    puts "AppDelegate に open:url と「買う」遷移を追加しました"
+  end
 end
 unless src.include?("otsukai.device")
   snippet = <<~SWIFT

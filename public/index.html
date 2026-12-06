@@ -222,10 +222,9 @@ const postage = (it) => it.postage_included === true ? (it.store === "Yahoo!シ�
 async function openStore(url) {
   if (!/^https:\/\//.test(url || "")) return;
   if (NATIVE) {
-    // システム側で開く。ユニバーサルリンクが効いて、公式アプリ(Amazon/Yahoo/楽天)が
-    // 入っていればそのアプリで商品ページが開く(ログイン済み・支払い設定済みなので速い)。
-    // 入っていなければ Safari が開く。
-    try { window.open(url, "_system"); return; } catch (e) {}
+    // 公式アプリ(Amazon/Yahoo/楽天)が入っていればそのアプリで開く。
+    // 入っていなければ、外の Safari ではなくアプリ内ブラウザで開く(判定は AppDelegate 側)。
+    try { window.open("otsukai://go?u=" + encodeURIComponent(url), "_system"); return; } catch (e) {}
     try { await cap("Browser").open({ url }); return; } catch (e) {}
   }
   window.open(url, "_blank", "noopener");
