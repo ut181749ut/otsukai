@@ -577,15 +577,18 @@ function drawInbox() {
   if (!entries.length) { box.append(el("div", "welcome", "まだありません。ショートを見ていて気になった物があったら、スクショを共有してみてください。")); return; }
   entries.forEach((e) => {
     const d = el("div", "ent");
-    const th = el("img", "th"); th.alt = ""; if (e.thumb) th.src = e.thumb; d.append(th);
+    const th = el("img", "th tap"); th.alt = ""; if (e.thumb) { th.src = e.thumb; th.onclick = () => showImage(e.thumb); } d.append(th);
     const b = el("div", "body");
     b.append(withIc("div", "st2 " + e.status, { pending: "search", found: "check", not_found: "question", error: "warn" }[e.status] || "search", STATUS[e.status] || e.status));
     if (e.identified) b.append(el("div", "idn", e.identified)); else if (e.text) b.append(el("div", "idn", e.text.slice(0, 40)));
     (e.items || []).forEach((it, i) => {
       const t = el("div", "top");
-      if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; t.append(im); }
+      if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; im.style.cursor = "pointer"; im.onclick = () => showImage(it.image); t.append(im); }
       const tx = el("div", "tx");
-      tx.append(it.match === "exact" ? withIc("div", "nm", "check", it.name) : el("div", "nm", it.name), (() => { const d = el("div", "s"); d.append(el("b", null, yen(it.price)), " " + postage(it) + " / " + it.store); return d; })());
+      const nm = it.match === "exact" ? withIc("div", "nm tap", "check", it.name) : el("div", "nm tap", it.name);
+      nm.onclick = () => openStore(it.url);
+      const sv = el("div", "s"); sv.append(el("b", null, yen(it.price)), " " + postage(it) + " / " + it.store);
+      tx.append(nm, sv);
       const buy = el("button", "buyb", "買う"); buy.type = "button"; buy.onclick = () => openStore(it.url);
       t.append(tx, buy); b.append(t);
     });
