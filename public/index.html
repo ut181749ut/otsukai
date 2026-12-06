@@ -17,7 +17,8 @@
   [hidden] { display:none !important; }
   html { height:100%; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   /* お店のページから戻ったときに文字や画面が拡大されたままにならないように、ズームと文字の自動拡大を止める */
-  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; }
+  :root { --kb: 0px; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; font-feature-settings:"palt"; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; height:100%; display:flex; flex-direction:column; overflow:hidden; overscroll-behavior:none; box-sizing:border-box; padding-bottom:var(--kb); }
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
@@ -581,15 +582,19 @@ takeShared();
 // アプリでは、見つかった物がまだ見ていないうちは「気になったもの」から開く
 loadInbox().then(() => { if (NATIVE && entries.some((e) => (e.finished || 0) > store.get("otsukai.seen", 0))) showTab("inbox"); });
 registerPush();
-// キーボードはネイティブのリサイズに任せる(iOS がフレームを滑らかにアニメする)。
-// 開いている間だけ「下げる」ボタンを出すため、body にクラスを付け外しする。
+// キーボード: WebView はリサイズせず(resize:none)、キーボードの高さ分だけ
+// body 下に余白を一瞬で入れる。再レイアウトが1回だけなのでカクつかない。
 if (NATIVE) {
   const Kb = cap("Keyboard");
-  Kb?.addListener?.("keyboardWillShow", () => {
+  Kb?.addListener?.("keyboardWillShow", (info) => {
+    document.documentElement.style.setProperty("--kb", (info?.keyboardHeight || 0) + "px");
     document.body.classList.add("kb-open");
-    requestAnimationFrame(() => { const l = $("#log"); if (l && !l.hidden) l.scrollTop = l.scrollHeight; });
+    const l = $("#log"); if (l && !l.hidden) l.scrollTop = l.scrollHeight;
   });
-  Kb?.addListener?.("keyboardWillHide", () => document.body.classList.remove("kb-open"));
+  Kb?.addListener?.("keyboardWillHide", () => {
+    document.documentElement.style.setProperty("--kb", "0px");
+    document.body.classList.remove("kb-open");
+  });
 }
 // 「下げる」ボタンでキーボードを閉じる
 $("#kbDown").onclick = () => { const a = document.activeElement; if (a && a.blur) a.blur(); try { cap("Keyboard")?.hide?.(); } catch {} };

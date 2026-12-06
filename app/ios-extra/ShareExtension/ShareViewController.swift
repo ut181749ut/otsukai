@@ -50,7 +50,7 @@ class ShareViewController: UIViewController {
             if imageDataURL == nil, p.hasItemConformingToTypeIdentifier(UTType.image.identifier),
                let image = await loadImage(p) {
                 imageDataURL = jpegDataURL(image, maxSide: 1280)
-                thumbDataURL = jpegDataURL(image, maxSide: 200)   // 一覧用の小さいサムネ
+                thumbDataURL = jpegDataURL(image, maxSide: 180, quality: 0.5)   // 一覧用の小さいサムネ(軽く)
             } else if p.hasItemConformingToTypeIdentifier(UTType.url.identifier),
                       let url = try? await p.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
                 text = url.absoluteString
@@ -111,13 +111,13 @@ class ShareViewController: UIViewController {
         return nil
     }
 
-    private func jpegDataURL(_ image: UIImage, maxSide: CGFloat) -> String? {
+    private func jpegDataURL(_ image: UIImage, maxSide: CGFloat, quality: CGFloat = 0.85) -> String? {
         let s = min(1, maxSide / max(image.size.width, image.size.height))
         let size = CGSize(width: floor(image.size.width * s), height: floor(image.size.height * s))
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
         let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-        guard let jpeg = resized.jpegData(compressionQuality: 0.85) else { return nil }
+        guard let jpeg = resized.jpegData(compressionQuality: quality) else { return nil }
         return "data:image/jpeg;base64," + jpeg.base64EncodedString()
     }
 }

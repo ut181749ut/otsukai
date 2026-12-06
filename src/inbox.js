@@ -48,7 +48,7 @@ export async function inboxRoute(req, env, url) {
   const sub = url.pathname.replace(/^\/api\/inbox\/?/, "") || "list";
   // 到達ログ(どの操作がどの端末から来たか)
   if (sub === "add" || sub === "token") {
-    logEvent(env, { op: sub, dev: device.slice(-6), has_img: sub === "add" ? !!body?.image : undefined });
+    logEvent(env, { op: sub, dev: device.slice(-6), has_img: sub === "add" ? !!body?.image : undefined, thumb: sub === "add" ? (body?.thumb ? body.thumb.length : 0) : undefined });
   }
   return stub.fetch(new Request("https://inbox/" + sub + url.search, { method: req.method, body: body ? JSON.stringify(body) : undefined }));
 }
@@ -95,7 +95,7 @@ export class InboxDO {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const entry = {
       id, created: Date.now(), status: "pending",
-      thumb: typeof thumb === "string" && thumb.length < 60_000 ? thumb : null,
+      thumb: typeof thumb === "string" && thumb.length < 120_000 ? thumb : null,
       text: typeof text === "string" ? text.slice(0, 300) : "",
     };
     await this.ctx.storage.put({ ["e:" + id]: entry, ...(image ? { ["img:" + id]: image } : {}) });
