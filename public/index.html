@@ -22,7 +22,7 @@
   button { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   /* 上の余白は iPhone のステータスバー(時計・電池)と重ならないように端末のセーフエリア分を足す */
-  header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) 20px 14px; background:var(--paper); gap:10px; }
+  header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) max(20px, calc((100% - 640px) / 2 + 20px)) 14px; background:var(--paper); gap:10px; }
   header h1 { white-space:nowrap; }
   header h1 { font-size:22px; font-weight:900; letter-spacing:-.02em; margin:0; }
   header div { display:flex; gap:16px; }
@@ -33,7 +33,7 @@
   #menuBtn svg { width:26px; height:26px; }
   #menuBadge { position:absolute; top:2px; right:2px; width:8px; height:8px; background:var(--red); border-radius:999px; }
   #menuMask { position:fixed; inset:0; z-index:40; }
-  #menu { position:fixed; top:calc(50px + env(safe-area-inset-top)); left:14px; z-index:50; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); padding:6px; display:flex; flex-direction:column; min-width:210px; }
+  #menu { position:fixed; top:calc(50px + env(safe-area-inset-top)); left:max(14px, calc((100% - 640px) / 2 + 14px)); z-index:50; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); padding:6px; display:flex; flex-direction:column; min-width:210px; }
   #menu button { display:flex; align-items:center; gap:10px; background:none; border:0; padding:13px 14px; font-size:15px; font-weight:600; color:var(--ink); border-radius:10px; cursor:pointer; text-align:left; }
   #menu button:active { background:var(--soft); }
   #menu .ic svg { width:20px; height:20px; }
@@ -116,7 +116,7 @@
   .acts { display:flex; gap:14px; margin-top:8px; flex-wrap:wrap; }
   .acts button { border:0; background:none; padding:0; font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 
-  form#f { flex:0 0 auto; background:var(--paper); border-top:1px solid var(--line); padding:14px 16px calc(14px + env(safe-area-inset-bottom)); display:flex; gap:10px; justify-content:center; align-items:center; }
+  form#f { flex:0 0 auto; background:var(--paper); border-top:1px solid var(--line); padding:14px max(16px, calc((100% - 640px) / 2 + 20px)) calc(14px + env(safe-area-inset-bottom)); display:flex; gap:10px; justify-content:center; align-items:center; }
   form#f textarea { flex:1; max-width:560px; resize:none; border:0; background:var(--soft); border-radius:10px; padding:12px; font:inherit; font-size:15px; height:46px; }
   #kbDown { display:none; flex:0 0 auto; width:40px; height:40px; align-items:center; justify-content:center; background:var(--soft); border:0; border-radius:10px; color:var(--ink); cursor:pointer; }
   #kbDown svg { width:22px; height:22px; }
