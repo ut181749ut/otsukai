@@ -224,7 +224,8 @@ async function openStore(url) {
   if (NATIVE) {
     // 公式アプリ(Amazon/Yahoo/楽天)が入っていればそのアプリで開く。
     // 入っていなければ、外の Safari ではなくアプリ内ブラウザで開く(判定は AppDelegate 側)。
-    try { window.open("otsukai://go?u=" + encodeURIComponent(url), "_system"); return; } catch (e) {}
+    // otsukai://go?u=... に遷移させると AppDelegate が受け取って振り分ける。
+    try { window.location.href = "otsukai://go?u=" + encodeURIComponent(url); return; } catch (e) {}
     try { await cap("Browser").open({ url }); return; } catch (e) {}
   }
   window.open(url, "_blank", "noopener");
