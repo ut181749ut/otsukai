@@ -141,6 +141,7 @@ export default {
     if (url.pathname.startsWith("/api/")) return json({ error: "not_found" }, 404);
     // サービスワーカーがまだ動いていないときの共有は、とりあえずアプリを開く
     if (url.pathname === "/share" && req.method === "POST") return Response.redirect(new URL("/", url), 303);
+    if (url.pathname === "/privacy") return env.ASSETS.fetch(new Request(new URL("/privacy.html", url), req));
     return env.ASSETS.fetch(req);
   },
 };
