@@ -2,6 +2,8 @@ ANTHROPIC_API_KEY=sk-ant-...
 RAKUTEN_APP_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 RAKUTEN_ACCESS_KEY=pk_...
 RAKUTEN_AFFILIATE_ID=
+# 楽天アプリ登録時に申請した「許可されたWebサイト」(Referer/Origin用)。未設定なら SITE_URL を使う
+RAKUTEN_ORIGIN=
 # Amazon(任意。Amazonアソシエイトの Creators API で発行)
 AMAZON_CREDENTIAL_ID=
 AMAZON_CREDENTIAL_SECRET=

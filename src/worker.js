@@ -6,7 +6,7 @@ import { yahooReady, yahooSearch, yahooItem } from "./yahoo.js";
 import { inboxRoute, debugDump, DEBUG_KEY, logEvent } from "./inbox.js";
 export { InboxDO } from "./inbox.js";
 
-const RAKUTEN_SEARCH = "https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601";
+const RAKUTEN_SEARCH = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601";
 const MAX_STEPS = 8;
 
 const SYSTEM = `あなたは「おつかいAI」。ユーザーの買い物を手伝う。少ない手数で、頼まれた物そのものを持ってくるのが仕事。
@@ -346,7 +346,7 @@ async function runTool(ctx, name, input) {
 
 const clampQty = (q) => Math.min(10, Math.max(1, Number(q) | 0 || 1));
 
-const rakutenReady = (env) => Boolean(env.RAKUTEN_APP_ID);
+const rakutenReady = (env) => Boolean(env.RAKUTEN_APP_ID && env.RAKUTEN_ACCESS_KEY);
 
 // 実際に探した店の名前(AIが「探していない店で見つからなかった」と言わないように渡す)
 function searchedStores(env, store) {
@@ -399,9 +399,14 @@ async function getItem(env, code, hint) {
 
 // ---------- 楽天市場 ----------
 
+// 新API(openapi.rakuten.co.jp)は applicationId に加えて accessKey が必須。
+// さらに Referer / Origin ヘッダが必須で、アプリ登録時に申請した「許可されたWebサイト」と
+// 文字列一致していないと弾かれる(RAKUTEN_ORIGIN 未設定なら SITE_URL を使う)。
+// accessKey は環境によってヘッダ・クエリのどちらかが無視されることがあるので両方に入れる。
 async function rakuten(env, params) {
   const q = new URLSearchParams({
     applicationId: env.RAKUTEN_APP_ID || "",
+    accessKey: env.RAKUTEN_ACCESS_KEY || "",
     format: "json",
     formatVersion: "2",
     hits: "5",
@@ -410,11 +415,15 @@ async function rakuten(env, params) {
     ...(env.RAKUTEN_AFFILIATE_ID ? { affiliateId: env.RAKUTEN_AFFILIATE_ID } : {}),
     ...params,
   });
-  const r = await fetch(`${RAKUTEN_SEARCH}?${q}`, {
-    headers: { "User-Agent": "otsukai-ai/0.2" },
-  });
+  const origin = (env.RAKUTEN_ORIGIN || env.SITE_URL || "").replace(/\/+$/, "");
+  const headers = { "User-Agent": "otsukai-ai/0.3", accessKey: env.RAKUTEN_ACCESS_KEY || "" };
+  if (origin) { headers.Origin = origin; headers.Referer = origin + "/"; }
+  const r = await fetch(`${RAKUTEN_SEARCH}?${q}`, { headers });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) return { error: "rakuten_error", message: d?.error_description || d?.error || "HTTP " + r.status };
+  if (!r.ok) {
+    const msg = d?.errors?.[0]?.errorMessage || d?.errors?.errorMessage || d?.error_description || d?.error || "HTTP " + r.status;
+    return { error: "rakuten_error", message: msg };
+  }
   return (d.Items || []).map(normalize);
 }
 
