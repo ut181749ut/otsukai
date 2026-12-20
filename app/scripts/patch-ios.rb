@@ -2,6 +2,7 @@
 # 何度実行しても1回分だけ足す。使い方: ruby scripts/patch-ios.rb   (gem install xcodeproj が必要)
 require "xcodeproj"
 require "fileutils"
+require "json"
 
 APP_ID = "io.github.ut181749ut.otsukai"
 EXT_ID = "#{APP_ID}.ShareExtension"
@@ -177,9 +178,28 @@ unless types.any? { |t| (t["CFBundleURLSchemes"] || []).include?(URL_SCHEME) }
   types << { "CFBundleURLName" => APP_ID, "CFBundleURLSchemes" => [URL_SCHEME] }
 end
 plist["CFBundleDisplayName"] = "おつかいAI"
+# 写真入力(<input type="file" accept="image/*">)で「写真を撮る」を選ぶとWebViewがカメラを使う。
+# NSCameraUsageDescription が無いと iOS がアプリを即クラッシュさせる(審査でのクラッシュ原因)。
+plist["NSCameraUsageDescription"] = "商品を撮影して、同じ商品をネット通販から探すために使います。"
+plist["NSPhotoLibraryUsageDescription"] = "選んだ写真の商品を、ネット通販から探すために使います。"
 # HTTPS しか使わないので輸出コンプライアンスは免除。これでアップロードのたびに暗号化の質問が出ない
 plist["ITSAppUsesNonExemptEncryption"] = false
 Xcodeproj::Plist.write_to_path(plist, plist_path)
+
+# アプリアイコン: cap add ios が入れるデフォルトの仮アイコンを、おつかいAIの黄色ロゴ(1024)に差し替える。
+# 単一サイズ(1024)の AppIcon 形式(Xcode 14+)。既存の png を消してから1枚だけ置く。
+appicon_dir = File.join(ios, "App", "Assets.xcassets", "AppIcon.appiconset")
+if File.directory?(appicon_dir)
+  Dir.glob(File.join(appicon_dir, "*.png")).each { |f| File.delete(f) }
+  FileUtils.cp(File.join(root, "ios-extra", "AppIcon-1024.png"), File.join(appicon_dir, "AppIcon-1024.png"))
+  File.write(File.join(appicon_dir, "Contents.json"), JSON.pretty_generate(
+    "images" => [{ "filename" => "AppIcon-1024.png", "idiom" => "universal", "platform" => "ios", "size" => "1024x1024" }],
+    "info" => { "author" => "xcode", "version" => 1 }
+  ))
+  puts "アプリアイコンを差し替えました"
+else
+  puts "警告: AppIcon.appiconset が見つからず、アイコンを差し替えられませんでした(#{appicon_dir})"
+end
 
 # 3. 共有拡張のターゲット
 if project.targets.any? { |t| t.name == "ShareExtension" }
