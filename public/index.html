@@ -307,6 +307,8 @@ function draw(v) {
       if (it.match === "exact") card.append(withIc("div", "mark same", "check", "同じ商品"));
       else if (it.match === "similar") card.append(el("div", "mark", "近い商品"));
       if (it.image) { const im = el("img"); im.src = it.image; im.alt = ""; im.loading = "lazy"; im.onclick = () => showImage(it.image); card.append(im); }
+      // 提携ストアの決まり: 商品を出すとき、表示カウント用の1pxの画像も1回だけ出す
+      if (it.pv && v._new) { const pv = el("img"); pv.src = it.pv; pv.alt = ""; pv.width = 1; pv.height = 1; pv.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"; card.append(pv); }
       const nm = el("div", "n tap", it.name); nm.onclick = () => openStore(it.url); card.append(nm);
       const tag = el("div", "tag"), y = el("div", "yen"); y.append(el("small", null, "¥"), Number(it.price).toLocaleString("ja-JP"));
       tag.append(y, el("div", "s", postage(it))); card.append(tag);
@@ -403,7 +405,7 @@ async function ask(text, hidden, img) {
   save(); render(); busy(true);
   const thinking = el("div", "thinking in"); thinking.append(el("span"), el("span"), el("span")); $("#log").append(thinking);
   try {
-    const r = await fetch(API + "/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: state.messages }) });
+    const r = await fetch(API + "/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: state.messages, caps: ["pv"] }) });
     const d = await r.json();
     // 画面用の出来事(商品カード・注文ボタン)を、AIの文の前に並べる
     // 商品カード: 「同じ商品」を前に、あとはAIのおすすめ順

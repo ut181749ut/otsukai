@@ -9,3 +9,7 @@ AMAZON_CREDENTIAL_ID=
 AMAZON_CREDENTIAL_SECRET=
 AMAZON_CREDENTIAL_VERSION=3.3
 AMAZON_PARTNER_TAG=yourtag-22
+# バリューコマース商品API(任意。管理画面「ツール > Webサービス」のトークン)。Yahoo!以外の提携ストアも探せる
+VC_TOKEN=
+# 探す店を絞るときだけ(ec_code をカンマ区切り)。空なら提携済みの店すべて
+VC_EC_CODES=

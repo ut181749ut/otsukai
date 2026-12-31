@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/worker.test.mjs && node test/amazon.test.mjs && node test/yahoo.test.mjs && node test/inbox.test.mjs && node test/sw.test.mjs"
+    "test": "node test/worker.test.mjs && node test/amazon.test.mjs && node test/yahoo.test.mjs && node test/vc.test.mjs && node test/inbox.test.mjs && node test/sw.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"
