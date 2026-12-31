@@ -64,26 +64,41 @@ async function call(env, params) {
     .filter((x) => x.price > 0 && x.pv && /^https:\/\/[a-z0-9.-]+\.valuecommerce\.com\//.test(x.url));
 }
 
+// 比べるときは、全角半角・大文字小文字・空白・ハイフンや長音の違いを無視する(TypeーC と Type-C を同じに扱う)
+const squash = (s) => norm(s).replace(/[\s\-‐‑–—―ー－]/g, "");
+
 export async function vcSearch(env, input) {
   const jan = String(input.jan || "").replace(/\D/g, "").slice(0, 14);
   const keyword = String(input.keyword || jan || "").slice(0, 100).trim();
   if (!keyword) return [];
-  const p = { keyword };
-  if (input.max_price) p.price_max = String(input.max_price | 0);
-  if (input.min_price) p.price_min = String(input.min_price | 0);
-  const all = await call(env, p);
-  if (!Array.isArray(all)) return all;
+  const base = {};
+  if (input.max_price) base.price_max = String(input.max_price | 0);
+  if (input.min_price) base.price_min = String(input.min_price | 0);
 
-  // このAPIは言葉の一部が合うだけの物も返すので、言葉が全部入っている商品を優先する
-  const words = norm(keyword).split(/\s+/).filter(Boolean);
-  const hit = all.filter((x) => { const n = norm(x.name); return words.every((w) => n.includes(w)); });
-  let items = hit.length ? hit : all;
+  // このAPIは説明文に言葉が入っているだけの関係ない物も返す。商品名に言葉がどれだけ入っているかで選び直す
+  const words = keyword.split(/\s+/).filter(Boolean);
+  const keys = words.map(squash).filter(Boolean);
+  const score = (x) => { const n = squash(x.name); return keys.length ? keys.filter((w) => n.includes(w)).length / keys.length : 0; };
+  const good = new Map();
+  let firstError = null;
+  const run = async (kw) => {
+    const r = await call(env, { ...base, keyword: kw });
+    if (!Array.isArray(r)) { firstError = firstError || r; return; }
+    for (const x of r) { const sc = score(x); if (sc >= 0.6 && !good.has(x.item_code)) good.set(x.item_code, { ...x, _s: sc }); }
+  };
+  // 言葉が多いと結果が減りすぎるので、足りなければ言葉を減らして探し直す(最大3回)
+  await run(keyword);
+  if (good.size < 3 && words.length >= 3) await run(words.slice(0, -1).join(" "));
+  if (good.size < 3 && words.length >= 4) await run(words.slice(1, -1).join(" "));
+  if (!good.size && firstError) return firstError;
+
+  let items = [...good.values()];
   if (jan) {
     const same = items.filter((x) => String(x.jan || "") === jan);
     if (same.length) items = same;
   }
-  if (input.sort === "+itemPrice") items = [...items].sort((a, b) => a.price - b.price);
-  return items.slice(0, RETURN_N);
+  items.sort((a, b) => (input.sort === "+itemPrice" ? a.price - b.price : b._s - a._s));
+  return items.slice(0, RETURN_N).map(({ _s, ...x }) => x);
 }
 
 // 注文ボタン用に、今の値段を取り直す。商品ページのURL(紹介リンクの vc_url)で引く

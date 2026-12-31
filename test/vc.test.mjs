@@ -72,6 +72,14 @@ assert.equal(new URL(calls.at(-1)).searchParams.get("product_url"), "http://shop
 assert.equal(again.item_code, first.item_code);
 assert.equal(await vcItem(env, first.item_code, { url: "" }), null);
 
+// 6b. 言葉が多くて合う商品が少ないときは、言葉を減らして探し直す。商品名に合わない物は出さない(関係ない物で埋めない)
+calls = [];
+r = await searchAll(env, { keyword: "エレコム USBケーブル Type-C 1m 白" }, { pv: true });
+assert.deepEqual(calls.map((c) => new URL(c).searchParams.get("keyword")), ["エレコム USBケーブル Type-C 1m 白", "エレコム USBケーブル Type-C 1m", "USBケーブル Type-C 1m"]);
+assert.deepEqual(r.map((x) => x.price), [980]);
+r = await searchAll(env, { keyword: "洗濯機" }, { pv: true });
+assert.deepEqual(r, []);
+
 // 7. APIがエラーを返したら、エラーとして返す(落ちない)
 status = "INVALID_TOKEN";
 r = await searchAll(env, { keyword: "USBケーブル" }, { pv: true });
